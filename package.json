@@ -1,0 +1,6 @@
+{
+  "name":"claro-network","private":true,"type":"module","engines":{"node":">=24"},
+  "scripts":{"dev":"next dev -H 127.0.0.1","build":"next build --webpack","start":"next start -H 127.0.0.1","test":"node --test tests/*.test.ts","scout":"node scripts/scout.ts","check":"tsc --noEmit"},
+  "dependencies":{"next":"16.4.6","react":"19.3.1","react-dom":"19.3.1","pdfjs-dist":"4.10.38"},
+  "devDependencies":{"typescript":"5.9.3","@types/node":"24.13.4","@types/react":"19.3.3","@types/react-dom":"19.3.0"}
+}
