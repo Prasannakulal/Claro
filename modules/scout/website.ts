@@ -1,3 +1,4 @@
+import { directory } from "./tgredco.ts";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 
 // Only reviewed targets are eligible. No arbitrary URLs from goal text or page content.
@@ -23,7 +24,7 @@ export function visibleText(html: string) {
   return tokens.join("").split("\n").map(line=>line.trim()).filter(Boolean).join("\n");
 }
 
-async function boundedText(response: Response, limit: number) {
+async function boundedBytes(response: Response, limit: number) {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Missing response body");
   let size = 0;
@@ -38,28 +39,38 @@ async function boundedText(response: Response, limit: number) {
     }
     chunks.push(value);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
 }
 
 export async function fetchSite(id: string, request = fetch) {
   const url = targets.get(id);
   if (!url) throw new Error("Unknown site");
+  const page = await download(url,request);
+  if (!page.headers.get("content-type")?.includes("text/html")) throw new Error("Expected HTML");
+  const text = visibleText((await boundedBytes(page, 2000000)).toString("utf8"));
+  if (!text) throw new Error("No readable content");
+  return text;
+}
+
+export async function fetchDirectory(request = fetch) {
+  const page = await download(directory,request);
+  return boundedBytes(page,25_000_000);
+}
+
+async function download(url:string, request:typeof fetch) {
   const get = (link:string) => request(link, {redirect:"error",signal:AbortSignal.timeout(10000),
     headers:{"User-Agent":"SupplierResearchBot/1.0"}});
   const rules = await get(new URL("/robots.txt",url).href);
   if (rules.status !== 404) {
     if (!rules.ok || !rules.headers.get("content-type")?.includes("text/plain"))
       throw new Error("Cannot verify robots policy");
-    const policy = (await boundedText(rules, 256000)).replace(/#.*$/gm,"");
+    const policy = (await boundedBytes(rules, 256000)).toString("utf8").replace(/#.*$/gm,"");
     // Deliberately defer to manual review for any restrictions, even on unrelated paths.
     if (/^\s*(disallow|crawl-delay|request-rate)\s*:[ \t]*\S/im.test(policy))
       throw new Error("Restricted robots policy. Review manually.");
   }
   await new Promise(resolve=>setTimeout(resolve,2000));
   const page = await get(url);
-  if (!page.ok || !page.headers.get("content-type")?.includes("text/html"))
-    throw new Error("Expected HTML, received HTTP " + page.status);
-  const text = visibleText(await boundedText(page, 2000000));
-  if (!text) throw new Error("No readable content");
-  return text;
+  if (!page.ok) throw new Error("HTTP " + page.status);
+  return page;
 }

@@ -32,3 +32,9 @@ test("reports unreadable pages and continues", () => {
 test("rejects HTML masquerading as a PDF", async () => {
   await assert.rejects(readPages(Buffer.from("<html>")), /Expected a PDF/);
 });
+test("scheme rows and publisher footer never supply another business's location",()=>{
+  const r=parseDirectory([{page:1,text:"1 TSRE180005\nExample Solar\nKhammam\n2 PM SURYA\nGHAR\nOther Solar\nHyderabad\n3 TSRE180006\nTest Energy\nTELANGANA RENEWABLE ENERGY DEVELOPMENT CORPORATION LIMITED\n(TGREDCO) HYDERABAD"}]);
+  assert.equal(r.candidates.length,2);
+  assert.ok(r.candidates.every(c=>c.locationHint==="Check district"));
+  assert.match(r.issues[0],/scheme/);
+});

@@ -5,6 +5,7 @@ export type Candidate = {
   name: string;
   locationHint: string;
   sources: string[];
+  conflict?: boolean;
   status: "Needs review";
 };
 
@@ -23,7 +24,8 @@ function businessName(row: string) {
   if (/^(?:India\s+)?(?:Pvt\.?\s+)?(?:Ltd\.?|Limited|LLP)\b/i.test(second.trim()))
     name += " " + second.trim().split(",")[0];
   name = name.split(/,|\s+(?=(?:H\.?\s*No\.?|Plot\b|Flat\b|#|D\.?No\b|\d+-\d+))/i)[0].trim();
-  return /[a-z]{2}/i.test(name) && !/@|\d{8}|https?:/i.test(name) ? name : "";
+  if (/^CONSTRUCTIONS$/i.test(second.trim())) name += " " + second.trim();
+  return /[a-z]{2}/i.test(name) && !/\S@\S|\d{8}|https?:/i.test(name) ? name : "";
 }
 
 export function parseDirectory(pages: Page[]) {
@@ -31,11 +33,16 @@ export function parseDirectory(pages: Page[]) {
   const issues: string[] = [];
   let duplicates = 0;
   for (const {page, text} of pages) {
-    const entries = text.replace(/\r/g, "").split(/\b(TSRE\s*\d{6,})\b/i);
+    // PM Surya Ghar rows have no unique supplier ID. They must still end the preceding row.
+    const cleaned = text.replace(/\r/g,"").split("TELANGANA RENEWABLE ENERGY DEVELOPMENT CORPORATION")[0];
+    const entries = cleaned.split(/\b(TSRE\s*\d{6,}|PM\s+SURYA\s+GHAR)\b/i);
+    const skipped = entries.filter((x,i)=>i%2===1 && /^PM/i.test(x)).length;
+    if (skipped) issues.push("Page " + page + " · " + skipped + " scheme rows omitted without TSRE IDs");
     if (entries.length === 1) issues.push("No registration IDs on page " + page);
     for (let i = 1; i < entries.length; i += 2) {
       const registration = entries[i].replace(/\s/g, "").toUpperCase();
-      const row = entries[i + 1].trim();
+      if (!registration.startsWith("TSRE")) continue;
+      const row = entries[i + 1].trim().split(/\b\d{10}\b|\S+@\S+/)[0];
       const name = businessName(row);
       if (!name) {
         issues.push("Check name for " + registration + " on page " + page);
@@ -45,6 +52,8 @@ export function parseDirectory(pages: Page[]) {
       const existing = records.get(registration);
       if (existing) {
         if (existing.name.toLowerCase() !== name.toLowerCase()) {
+          existing.conflict = true;
+          if (!existing.sources.includes(source)) existing.sources.push(source);
           issues.push("Conflicting names for " + registration + " on page " + page);
           continue;
         }

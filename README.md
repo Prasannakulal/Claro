@@ -19,7 +19,7 @@ Run `npm run dev` and open http://127.0.0.1:3000. Keep the preview local until a
 
 The optional local data/excerpt.json contains contact-redacted text from pages 1–2. Data files stay out of Git. Delete local data 30 days after review. A fresh checkout starts empty.
 
-This is a discovery tool. The parser assumes registration-first text order, does not OCR scanned pages and cannot establish district, current eligibility or installer capability. Check the original pages. The full directory still needs testing. No outreach, AI model or database is connected.
+This is a discovery tool. The parser assumes registration-first text order, does not OCR scanned pages and cannot establish district, current eligibility or installer capability. Check the original pages. The PDF parser runs without model calls. No outreach is connected.
 
 ## Website evidence and local storage
 
@@ -29,7 +29,7 @@ For a fresh checkout import the directory first. After confirming the sites perm
 
 - modules/scout/website.ts extracts text using parse5 without executing JavaScript.
 - modules/analyst/evidence.ts compares legal names and looks for explicit installation wording. These signals alone never verify an installer.
-- scripts/check-sites.ts runs the checks and writes local storage. SQLite is for local debugging only. Hosted storage, AI scoring and automated website discovery remain open.
+- scripts/check-sites.ts runs the checks and writes local storage. SQLite is for local debugging only. Hosted storage, AI scoring and open-web discovery remain open.
 
 ## Groq and Gemini planning
 
@@ -40,4 +40,10 @@ Set GROQ_API_KEY and/or GEMINI_API_KEY in .env.local (see .env.example). Restart
 3. modules/ai/scout.ts filters by exact location clue, giving earlier positions to name and service mentions. It never promotes a record to verified. Check the parsed district and count against the goal.
 4. data/runs.jsonl records local runs without raw goals or keys. Dollar estimates apply standard text rates to reported input and output tokens. Caching, free allowances and actual billing may differ. Check provider invoices before reporting cost.
 
-The tool searches imported records only. It does not run a fresh crawl. The API is restricted to localhost during development and needs authenticated access before deployment. Run npm test for offline provider contract checks.
+The default search uses imported records. Select the refresh checkbox for a fresh source check. The API is restricted to localhost during development and needs authenticated access before deployment. Run npm test for offline provider contract checks.
+
+## Optional source refresh
+
+Review source terms before enabling the checkbox. The LLM chooses a district and count. The server refreshes the fixed TGREDCO PDF and checks matching configured company pages (Four Solar and Aditi Solar). It never fetches URLs supplied by the model. The dashboard and JSONL log distinguish live results from fallback. If the PDF is unreadable, below 50 rows, or loses over 20% of the previous total or requested district count, the previous directory is retained. This is a heuristic for partial downloads.
+
+The web app uses data/results.json and data/checks.json. The separate SQLite debug snapshot is rebuilt by the sites CLI. Do not commit any of these files. PM Surya Ghar scheme rows without TSRE IDs are omitted and reported by page. Conflicting registrations appear in review but are excluded from automatic results. An address clue does not establish service area. The PDF remains a supplier directory, not a list of verified installers.

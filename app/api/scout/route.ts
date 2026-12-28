@@ -1,3 +1,4 @@
+import {refresh} from "../../../modules/scout/refresh";
 import { appendFile,mkdir } from "node:fs/promises";
 import { models,plan,keyIssue } from "../../../modules/ai/planner";
 import { searchDirectory } from "../../../modules/ai/scout";
@@ -9,7 +10,7 @@ export async function POST(req:Request) {
   if (!origin || !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
       || new URL(origin).host !== req.headers.get("host") || !req.headers.get("content-type")?.startsWith("application/json"))
     return Response.json({error:"Local preview only"},{status:403});
-  const {provider,goal} = await req.json().catch(()=>null) ?? {};
+  const {provider,goal,live} = await req.json().catch(()=>null) ?? {};
   if ((provider!=="groq" && provider!=="gemini") || typeof goal!=="string" || !goal.trim() || goal.length>500)
     return Response.json({error:"Choose a provider and enter a goal up to 500 characters."},{status:400});
   const model = models[provider as keyof typeof models];
@@ -31,10 +32,15 @@ export async function POST(req:Request) {
     const {query,metering} = await plan(provider,goal,key);
     await log("plan",{query,metering});
     if (!query) return Response.json({error:"No valid search. Try 1–50 solar installers in Hyderabad or Medchal-Malkajgiri."},{status:422});
-    const [directory,checks] = await Promise.all([review(),latestChecks()]);
+    let [directory,checks] = await Promise.all([review(),latestChecks()]);
+    let steps:Awaited<ReturnType<typeof refresh>>["steps"]=[];
+    if (live==="on") {
+      ({catalog:directory,checks,steps}=await refresh(query,directory,checks));
+      for (const step of steps) await log("refresh",step);
+    }
     const {matches,rows} = searchDirectory(directory.candidates,query,checks);
     await log("search_directory",{matches,returned:rows.length,source:directory.label});
-    return Response.json({model:model.id,query,metering,matches,rows,source:directory.label});
+    return Response.json({model:model.id,query,metering,matches,rows,steps,source:directory.label});
   } catch (e) {
     const reason = e instanceof Error && /^HTTP \d{3}$/.test(e.message) ? e.message :
       e instanceof Error && e.name==="TimeoutError" ? "timeout" : "request or storage error";

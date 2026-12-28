@@ -3,8 +3,8 @@ import { parseDirectory } from "./tgredco.ts";
 
 export async function review() {
   try {
-    const result: ReturnType<typeof parseDirectory> = JSON.parse(await readFile("data/results.json","utf8"));
-    return { ...result, label:"Local PDF import" };
+    const result: ReturnType<typeof parseDirectory> & {label?:string} = JSON.parse(await readFile("data/results.json","utf8"));
+    return { ...result, label:result.label ?? "Local PDF import" };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }

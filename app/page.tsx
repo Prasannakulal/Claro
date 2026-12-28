@@ -25,7 +25,7 @@ export default async function Home({searchParams}: {searchParams: Promise<{q?:st
       <tbody>{rows.map(c=>{
         const check = checks.get(c.registration);
         return <tr key={c.registration}><td><strong>{c.name}</strong><code>{c.registration}</code></td>
-        <td>{c.locationHint}</td><td><span>{c.status}</span></td><td>{c.sources.map(url=><a key={url} href={url} target="_blank" rel="noreferrer">Page {url.split("=").pop()} ↗ </a>)}{check && check.name === c.name && <div className="check">
+        <td>{c.locationHint}</td><td><span>{c.conflict?"Conflicting names":c.status}</span></td><td>{c.sources.map(url=><a key={url} href={url} target="_blank" rel="noreferrer">Page {url.split("=").pop()} ↗ </a>)}{check && check.name === c.name && <div className="check">
           <a href={check.source} target="_blank" rel="noreferrer">{check.kind} ↗</a>
           <div>{check.summary}</div></div>}</td></tr>})}</tbody></table>
       {!rows.length && <p>{q ? "No matching suppliers." : "Run the Scout import to load suppliers."}</p>}</article>

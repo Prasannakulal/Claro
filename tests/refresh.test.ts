@@ -1,0 +1,38 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {mkdtemp,readFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {refresh} from "../modules/scout/refresh.ts";
+import {parseDirectory} from "../modules/scout/tgredco.ts";
+import {searchDirectory} from "../modules/ai/scout.ts";
+
+const query={district:"Hyderabad",count:10} as const;
+const pages=[{page:1,text:Array.from({length:60},(_,i)=>"TSRE"+(180000+i)+"\nFixture Solar "+i+"\nHyderabad").join("\n")}];
+const current={...parseDirectory(pages),label:"local"};
+test("failed PDF and website requests preserve local records and continue",async t=>{
+  const folder=await mkdtemp(join(tmpdir(),"scout-"));
+  t.after(()=>rm(folder,{recursive:true}));
+  const result=await refresh(query,current,new Map(),{folder,pdf:async()=>{throw Error("offline")},
+    site:async id=>{if(id==="TSRE180005")throw Error("timeout");return "Fixture Solar 27 solar installation"}});
+  assert.equal(result.catalog,current);
+  assert.equal(result.steps.length,3);
+  assert.equal(result.checks.get("TSRE180027")?.summary,"Name match · installation mentioned");
+  await assert.rejects(readFile(join(folder,"results.json")),{code:"ENOENT"});
+});
+test("incomplete refresh cannot replace saved results",async t=>{
+  const folder=await mkdtemp(join(tmpdir(),"scout-"));
+  t.after(()=>rm(folder,{recursive:true}));
+  const result=await refresh(query,current,new Map(),{folder,pdf:async()=>[],site:async()=>"no evidence"});
+  assert.match(result.steps[0].message,/Incomplete/);
+  assert.equal(result.catalog.candidates.length,60);
+});
+test("store parsed records and exclude conflicting IDs from search",async t=>{
+  const folder=await mkdtemp(join(tmpdir(),"scout-"));
+  t.after(()=>rm(folder,{recursive:true}));
+  const data=[...pages,{page:2,text:"TSRE180000\nDifferent Name\nHyderabad"}];
+  const r=await refresh(query,current,new Map(),{folder,pdf:async()=>data,site:async()=>"no evidence"});
+  const stored=JSON.parse(await readFile(join(folder,"results.json"),"utf8"));
+  assert.equal(stored.candidates.length,60);
+  assert.equal(searchDirectory(r.catalog.candidates,query,r.checks).matches,59);
+});
