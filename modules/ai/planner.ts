@@ -26,7 +26,16 @@ export function validate(call: {name:string;arguments:string} | undefined): Plan
   return {district:args.district,count:args.count};
 }
 
+export function keyIssue(provider:Provider, key:string|undefined) {
+  if (!key?.trim()) return "Set "+models[provider].key+" in .env.local and restart Next.js.";
+  if (key.startsWith("gsk_")) return models[provider].key+" looks like a Groq key. Use a key from "+(provider==="grok"?"xAI for Grok":"Google AI Studio for Gemini")+".";
+  if ((provider==="grok" && /^(AIza|AQ\.)/.test(key)) || (provider==="gemini" && key.startsWith("xai-")))
+    return "Check the provider for "+models[provider].key+".";
+}
+
 export async function plan(provider:Provider, goal:string, key:string, send = fetch) {
+  const issue = keyIssue(provider,key.trim());
+  if (issue) throw new Error(issue);
   const model = models[provider];
   const grok = provider === "grok";
   const messages = [{role:"system",content:instruction},{role:"user",content:goal}];

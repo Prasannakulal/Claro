@@ -1,5 +1,5 @@
 import { appendFile,mkdir } from "node:fs/promises";
-import { models,plan } from "../../../modules/ai/planner";
+import { models,plan,keyIssue } from "../../../modules/ai/planner";
 import { searchDirectory } from "../../../modules/ai/scout";
 import { review,latestChecks } from "../../../modules/scout/review";
 
@@ -15,6 +15,8 @@ export async function POST(req:Request) {
   const model = models[provider as keyof typeof models];
   const key = process.env[model.key]?.trim();
   if (!key) return Response.json({error:"Set "+model.key+" in .env.local and restart Next.js."},{status:503});
+  const issue = keyIssue(provider,key);
+  if (issue) return Response.json({error:issue},{status:503});
   if (busy) return Response.json({error:"A run is in progress."},{status:429});
   busy=true;
   const start = Date.now();

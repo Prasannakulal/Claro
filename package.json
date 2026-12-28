@@ -12,7 +12,8 @@
     "test": "node --test tests/*.test.ts",
     "scout": "node scripts/scout.ts",
     "check": "tsc --noEmit",
-    "sites": "node scripts/check-sites.ts"
+    "sites": "node scripts/check-sites.ts",
+    "check:ai": "node --env-file=.env.local scripts/check-ai.ts"
   },
   "dependencies": {
     "next": "16.4.6",

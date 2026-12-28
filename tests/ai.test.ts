@@ -43,3 +43,10 @@ test("do not pad results with another district",()=>{
   assert.equal(result.rows.length,1);
   assert.equal(result.rows[0].status,"Needs review");
 });
+test("never send Groq credentials to xAI",async()=>{
+  let sent=false;
+  await assert.rejects(plan("grok","goal","gsk_example",async()=>{
+    sent=true; return new Response();
+  }), /Groq key/);
+  assert.equal(sent,false);
+});
