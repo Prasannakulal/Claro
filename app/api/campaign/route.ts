@@ -1,3 +1,4 @@
+import {shortlist} from "../../../modules/scout/shortlist";
 import {authorize} from "../../../modules/platform/access";
 import {learn} from "../../../modules/campaign/learn";
 import {audit} from "../../../modules/platform/db";
@@ -8,30 +9,33 @@ import {budget} from "../../../modules/campaign/rules";
 export async function POST(req:Request){
   const actor=await authorize(req);
   if(!actor)return Response.json({error:"Sign in again to continue."},{status:403});
-  const {version,action,draft,provider}=await req.json().catch(()=>null)??{};
-  if(!Number.isSafeInteger(version)||!["learn","generate","save","reject","approve"].includes(action)||
+  const {version,action,draft,provider,runId}=await req.json().catch(()=>null)??{};
+  if((runId!==undefined&&typeof runId!=="string")||!Number.isSafeInteger(version)||!["learn","generate","save","reject","approve"].includes(action)||
      (provider!=="gemini"&&provider!=="groq"))return Response.json({error:"Invalid request"},{status:400});
   const start=Date.now();
 
   async function log(details:object){
-    await audit({actor,step:"campaign",at:new Date().toISOString(),action,version,elapsedMs:Date.now()-start,...details});
+    await audit({actor,runId,step:"campaign",at:new Date().toISOString(),action,version,elapsedMs:Date.now()-start,...details});
   }
   try{
     if(action==="learn"){
       const state=await loadCampaign([]);
-      if(state.version!==version)throw Error("Reload the current campaign.");
+      if(state.version!==version||state.runId!==runId)throw Error("Reload the current campaign.");
       const result=await learn(provider,state);
       await log(result);
       if(!result.advice)throw Error("No suggestion returned. Try again.");
       return Response.json(result);
     }
-    const audience=await eligible();
+    const scope=runId===undefined?undefined:await shortlist(runId);
+    if(runId!==undefined&&!scope)throw Error("Search unavailable. Run Scout again.");
+    const audience=await eligible(scope);
+    if(scope&&!audience.length&&action!=="reject")throw Error("No eligible suppliers in this search.");
     const result=action==="generate"?await generate(provider,audience):null;
     if(result){
       await log({model:result.source,usage:result.usage});
       if(!result.draft)throw Error("Invalid AI draft. Try again.");
     }
-    const state=await commit(version,action,result?result.draft:draft,audience,result?.source);
+    const state=await commit(version,action,result?result.draft:draft,audience,result?.source,"data",scope);
     const total=budget(state.draft,state.audience);
     await log({status:state.status,total,recipients:audience.length});
     return Response.json({state,usage:result?.usage});

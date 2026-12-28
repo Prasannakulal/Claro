@@ -6,7 +6,7 @@ export type Member = {id:string;name:string;segment:Segment};
 export const fields = ["angle","reason","english","followUp","telugu","followUpTe"] as const;
 export type Offer = Record<typeof fields[number],string> & {reward:number};
 export type Draft = Record<Segment,Offer>;
-export type State = {invites?:Invite[];version:number;status:"Draft"|"Approved"|"Rejected";draft:Draft;audience:Member[];source:string;updated:string};
+export type State = {runId?:string;invites?:Invite[];version:number;status:"Draft"|"Approved"|"Rejected";draft:Draft;audience:Member[];source:string;updated:string};
 export const starter:Draft = {
   install:{angle:"Practical training for field crews",reason:"Installation teams can use a hands-on session to practice commissioning and fault checks.",reward:500,
     english:"Would a practical workshop on rooftop solar commissioning help your crew? Register your interest in the installer network.",
@@ -58,12 +58,18 @@ export function validate(raw:Draft,audience:Member[]):Draft {
   }
   return draft;
 }
+export function sameAudience(a:Member[],b:Member[]){
+  return a.length===b.length&&a.every((m,i)=>m.id===b[i].id&&m.name===b[i].name&&m.segment===b[i].segment);
+}
+export function sameDraft(a:Draft,b:Draft){
+  return segments.every(s=>a[s].reward===b[s].reward&&fields.every(f=>a[s][f]===b[s][f]));
+}
 export function transition(current:State,action:string,raw:Draft,audience:Member[],source=current.source):State {
   if(!["save","reject","approve","generate"].includes(action))throw Error("Unknown action");
   const draft=action==="reject"?current.draft:validate(raw,audience);
   if(action==="approve"){
     if(!current.version||current.status!=="Draft"||!audience.length)throw Error("A nonempty draft is required.");
-    if(JSON.stringify(draft)!==JSON.stringify(current.draft)||JSON.stringify(current.audience)!==JSON.stringify(audience))
+    if(!sameDraft(draft,current.draft)||!sameAudience(current.audience,audience))
       throw Error("Save changes and review the audience before approval.");
   }
   return {version:current.version+1,updated:new Date().toISOString(),draft,audience,source,

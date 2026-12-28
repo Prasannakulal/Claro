@@ -24,7 +24,7 @@ const save = db.prepare("INSERT INTO checks VALUES (?,?,?,?,?,?)");
 const output = [];
 for (const c of candidates) {
   const source = targets.get(c.registration);
-  if (!source) continue;
+  if (!source || c.conflict || (mode==="--excerpts"&&!excerpts[c.registration])) continue;
   const started = Date.now();
   let summary: string;
   try {

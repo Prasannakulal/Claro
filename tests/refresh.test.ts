@@ -16,7 +16,7 @@ test("failed PDF and website requests preserve local records and continue",async
   const result=await refresh(query,current,new Map(),{folder,pdf:async()=>{throw Error("offline")},
     site:async id=>{if(id==="TSRE180005")throw Error("timeout");return "Fixture Solar 27 solar installation"}});
   assert.equal(result.catalog,current);
-  assert.equal(result.steps.length,3);
+  assert.equal(result.steps.length,8);
   assert.equal(result.checks.get("TSRE180027")?.summary,"Name match · installation mentioned");
   await assert.rejects(readFile(join(folder,"results.json")),{code:"ENOENT"});
 });
@@ -35,4 +35,22 @@ test("store parsed records and exclude conflicting IDs from search",async t=>{
   const stored=JSON.parse(await readFile(join(folder,"results.json"),"utf8"));
   assert.equal(stored.candidates.length,60);
   assert.equal(searchDirectory(r.catalog.candidates,query,r.checks).matches,59);
+});
+
+test("website checks respect the count and concurrency limit, preserving order",async t=>{
+  const folder=await mkdtemp(join(tmpdir(),"scout-"));
+  t.after(()=>rm(folder,{recursive:true}));
+  let active=0,peak=0;
+  const calls:string[]=[];
+  const result=await refresh({...query,count:5},current,new Map(),{folder,pdf:async()=>pages,site:async id=>{
+    calls.push(id);
+    peak=Math.max(peak,++active);
+    await new Promise(resolve=>setTimeout(resolve,calls.length===1?10:1));
+    active--;
+    return "Fixture Solar "+Number(id.slice(-3));
+  }});
+  assert.equal(peak,4);
+  assert.equal(calls.length,5);
+  assert.equal(result.checks.size,5);
+  assert.deepEqual(result.steps.slice(1).map(s=>s.source),calls.map(id=>result.checks.get(id)?.source));
 });

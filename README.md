@@ -25,7 +25,7 @@ This is a discovery tool. The parser assumes registration-first text order, does
 
 Run `npm run sites -- --excerpts` to replay the local website text excerpts, replace the SQLite supplier snapshot and append the two checks to the history. The dashboard reads the latest checks from data/checks.json. Rerun after importing another PDF. The optional data/more.json adds selected business facts from directory pages 3–9. All local datasets, including data/site-excerpts.json and data/scout.sqlite, are intentionally excluded from Git.
 
-For a fresh checkout import the directory first. After confirming the sites permit automated access, run `npm run sites -- --live` to request the two configured company pages for matching registrations. This mode uses fixed targets, does not follow redirects and skips restricted or inaccessible robots policies. A failed request is logged and the next company is still checked. Review the per-company output for failures.
+For a fresh checkout import the directory first. After confirming the sites permit automated access, run `npm run sites -- --live` to request up to 16 configured company pages for matching registrations. This mode uses fixed targets, does not follow redirects and skips restricted or inaccessible robots policies. A failed request is logged and the next company is still checked. Review the per-company output for failures.
 
 - modules/scout/website.ts extracts text using parse5 without executing JavaScript.
 - modules/analyst/evidence.ts compares legal names and looks for explicit installation wording. These signals alone never verify an installer.
@@ -59,7 +59,9 @@ Open /analyst to inspect directory-to-website comparisons. Search by name or TSR
 
 ## Campaign review
 
-Open /campaign from Analyst. The audience consists of strong evidence matches across the local catalog, one proposed seat per registration. Installation evidence places a candidate in the training group, while solar EPC evidence places it in the handover group. The illustrated ₹500 and ₹800 benefits are suggestions. Only aggregate counts go to Gemini or Groq.
+Run Scout and select “Review this shortlist” to inspect the results in Analyst. Follow “Review campaign” to propose one seat per strong evidence match in that search. The server reads registration IDs from the completed search event and rechecks district, conflicts and current evidence. An empty shortlist stays empty. An unavailable search requires a new run. The default /campaign page resumes the saved campaign. Before any scoped campaign is saved the default page uses the full catalog.
+
+Opening another search leaves the current campaign intact until you save or generate a replacement. The live refresh checks up to the requested number of configured sites in directory order, at most four hosts at once. A site check can raise a flag but cannot establish eligibility on its own. Installation evidence places a candidate in the training group, while solar EPC evidence places it in the handover group. The illustrated ₹500 and ₹800 benefits are suggestions. Only aggregate counts go to Gemini or Groq.
 
 Generate a draft or save the starter. Edit the amounts and wording, preview both languages, then approve or reject. Review all claims manually. No messaging integration is active. modules/campaign/rules.ts validates one active campaign across both segments and generates the test disclaimer, amount and opt-out text. New drafts supersede approval. Local storage uses file locking. Hosted writes use database revision checks. Local preview has no authenticated reviewer identity and must stay private.
 

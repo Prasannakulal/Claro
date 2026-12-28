@@ -1,3 +1,4 @@
+import {selectRows,type Shortlist} from "../scout/shortlist.ts";
 import {remote,snapshot,put,readData} from "../platform/db.ts";
 import {invitations,record} from "../onboarding/testers.ts";
 import {mkdir,readFile,writeFile,rename,unlink} from "node:fs/promises";
@@ -5,11 +6,11 @@ import {review,latestChecks} from "../scout/review.ts";
 import {assessments} from "../analyst/store.ts";
 import {starter,transition,type State,type Member,type Draft} from "./rules.ts";
 
-export async function eligible(){
+export async function eligible(scope?:Shortlist){
   const [directory,checks]=await Promise.all([review(),latestChecks()]);
   const scores=await assessments(directory.candidates,checks);
   const members:Member[]=[];
-  for(const c of directory.candidates){
+  for(const c of selectRows(directory.candidates,scope)){
     const a=scores.get(c.registration)!;
     if(a.status==="Strong evidence" && (a.service==="install"||a.service==="epc"))
       members.push({id:c.registration,name:c.name,segment:a.service});
@@ -25,10 +26,15 @@ export async function loadCampaign(audience:Member[],folder="data"):Promise<Stat
   }
 }
 
-export async function commit(version:number,action:string,raw:Draft,audience:Member[],source?:string,folder="data"){
+export async function commit(version:number,action:string,raw:Draft,audience:Member[],source?:string,folder="data",scope?:Shortlist){
   return change(folder,current=>{
     if(version!==current.version)throw Error("Stale draft. Reload before editing.");
+    if(current.runId!==scope?.runId){
+      if(!scope||!["generate","save"].includes(action))throw Error("Save this shortlist as a new draft first.");
+      source??="Starter template";
+    }
     const state=transition(current,action,raw,audience,source);
+    if(scope)state.runId=scope.runId;
     if(action==="approve")state.invites=invitations(state);
     return state;
   });

@@ -36,3 +36,20 @@ export async function audit(payload:object){
   await mkdir("data",{recursive:true});
   await appendFile("data/runs.jsonl",JSON.stringify(payload)+"\n",{mode:0o600});
 }
+
+export async function searchEvent(id:string){
+  if(typeof id!=="string"||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)) return;
+  if(remote()){
+    const rows=await rest("claro_events?select=payload&payload->>step=eq.search_directory&payload->>runId=eq."+id+"&limit=1");
+    return rows[0]?.payload;
+  }
+  const lines=await readFile("data/runs.jsonl","utf8").catch(e=>{
+    if(e.code==="ENOENT")return "";
+    throw e;
+  });
+  for(const line of lines.split("\n")){
+    if(!line.includes(id))continue;
+    const event=JSON.parse(line);
+    if(event.step==="search_directory" && event.runId===id)return event;
+  }
+}

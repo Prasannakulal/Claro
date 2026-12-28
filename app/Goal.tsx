@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Candidate } from "../modules/scout/tgredco";
 import type { Plan } from "../modules/ai/planner";
 
-type Result = {steps:{source:string;message:string}[];model:string;query:Plan;source:string;matches:number;rows:(Candidate & {score:number})[];
+type Result = {runId:string;steps:{source:string;message:string}[];model:string;query:Plan;source:string;matches:number;rows:(Candidate & {score:number})[];
   metering:null|{input:number;output:number;estimatedUSD:number}};
 
 export default function Goal() {
@@ -43,7 +43,8 @@ export default function Goal() {
           {result.metering ? " · "+result.metering.input+" input / "+result.metering.output+" output tokens · estimated $"+result.metering.estimatedUSD.toFixed(6) : " · usage unavailable"}</p>
         {result.rows.length < result.query.count && <p>Too few matching records. No other districts were included.</p>}
         {result.steps.map(step=><p key={step.source}><a href={step.source} target="_blank" rel="noreferrer">{new URL(step.source).hostname}</a> · {step.message}</p>)}
-        <ol>{result.rows.map(c=><li key={c.registration}><a href={c.sources[0]} target="_blank" rel="noreferrer">{c.name} ↗</a> · {c.score}/100 · {c.status} · <a href={"/analyst?q="+c.registration}>Inspect</a></li>)}</ol>
+        <ol>{result.rows.map(c=><li key={c.registration}><a href={c.sources[0]} target="_blank" rel="noreferrer">{c.name} ↗</a> · {c.score}/100 · {c.status} · <a href={"/analyst?run="+result.runId+"&q="+c.registration}>Inspect</a></li>)}</ol>
+        {result.rows.length>0 && <a className="open" href={"/analyst?run="+result.runId}>Review this shortlist →</a>}
       </>}
     </div>
     <small>Only your goal is sent to the selected provider. Results are unverified location matches.</small>

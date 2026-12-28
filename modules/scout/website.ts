@@ -5,6 +5,20 @@ import { parse, type DefaultTreeAdapterMap } from "parse5";
 export const targets = new Map([
   ["TSRE180005", "https://aditisolar.in/contact/"],
   ["TSRE180027", "https://www.foursolar.com/"],
+  ["TSRE180019", "https://www.buddingleafinfra.com/"],
+  ["TSRE180023", "https://emugenergy.com/"],
+  ["TSRE180036", "https://www.gles.in/"],
+  ["TSRE180038", "https://www.greensecure.in/contact-us"],
+  ["TSRE180056", "https://www.premierenergies.com/customer-enquiry"],
+  ["TSRE180066", "https://www.scubeenergyinfra.com/contact.php"],
+  ["TSRE180081", "https://solaridea.com/"],
+  ["TSRE180088", "https://srisavitrsolar.com/"],
+  ["TSRE180095", "https://sungrace.net/contact-us.php?page=contact-us"],
+  ["TSRE180119", "https://www.solarbull.in/contact"],
+  ["TSRE180165", "https://freyrenergy.com/contact-us/"],
+  ["TSRE180166", "https://kapilpower.com/"],
+  ["TSRE180173", "https://jaagruthi.in/contact-us/"],
+  ["TSRE180182", "https://www.asthraprojects.com/contact.html"],
 ]);
 
 export function visibleText(html: string) {

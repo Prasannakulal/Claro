@@ -1,10 +1,10 @@
 "use client";
 import {outcomes} from "../../modules/onboarding/testers";
 import {useState} from "react";
-import {segments,titles,fields,message,budget,type Member,type State,type Segment,type Offer} from "../../modules/campaign/rules";
+import {sameDraft,sameAudience,segments,titles,fields,message,budget,type Member,type State,type Segment,type Offer} from "../../modules/campaign/rules";
 
 const labels={angle:"Campaign angle",reason:"Why this offer fits",english:"Invitation",followUp:"Follow-up",telugu:"Invitation · Telugu",followUpTe:"Follow-up · Telugu"};
-export default function Editor({initial,eligible}:{initial:State;eligible:Member[]}){
+export default function Editor({initial,eligible,switching}:{initial:State;eligible:Member[];switching:boolean}){
   const [state,setState]=useState(initial);
   const [draft,setDraft]=useState(initial.draft);
   const [provider,setProvider]=useState("gemini");
@@ -12,7 +12,8 @@ export default function Editor({initial,eligible}:{initial:State;eligible:Member
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [preview,setPreview]=useState(false);
-  const dirty=JSON.stringify(state.draft)!==JSON.stringify(draft)||JSON.stringify(state.audience)!==JSON.stringify(eligible);
+  const unsaved=switching&&state.version===initial.version;
+  const dirty=!sameDraft(state.draft,draft)||!sameAudience(state.audience,eligible);
   let total=0,warning="";
   try{total=budget(draft,eligible)}catch(e){warning=(e as Error).message}
   function edit(s:Segment,patch:Partial<Offer>){
@@ -22,7 +23,7 @@ export default function Editor({initial,eligible}:{initial:State;eligible:Member
     setBusy(true);setNotice("");
     try{
       const res=await fetch("/api/campaign",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,version:state.version,draft,provider})});
+        body:JSON.stringify({action,runId:state.runId,version:state.version,draft,provider})});
       const data=await res.json();
       if(!res.ok)return setNotice(data.error);
       if(action==="learn"){
@@ -36,8 +37,9 @@ export default function Editor({initial,eligible}:{initial:State;eligible:Member
     finally{setBusy(false)}
   }
   return <>
+      {unsaved&&state.version>0&&<p>Saving or generating replaces the active campaign and clears its tester links and responses. <a href="/campaign">Return to active campaign</a></p>}
     <section>
-      <div><small>STATUS</small><h3>{dirty?"Unsaved changes":state.status}</h3></div>
+      <div><small>STATUS</small><h3>{dirty||unsaved?"Unsaved changes":state.status}</h3></div>
       <div><small>PROPOSED RECIPIENTS</small><h3>{eligible.length}</h3></div>
       <div><small>COMBINED COST</small><h3>{warning?"Check amounts":"₹"+total.toLocaleString("en-IN")+" / ₹50,000"}</h3></div>
       <div><small>DRAFT SOURCE</small><h3>{state.source}</h3></div>
@@ -71,9 +73,9 @@ export default function Editor({initial,eligible}:{initial:State;eligible:Member
       <button disabled={busy||!state.invites?.some(i=>i.status!=="Pending")} onClick={()=>run("learn")}>Suggest an experiment with {provider}</button>
       {advice&&<p aria-live="polite">{advice}</p>}
     </article>}
-    <div className="decision"><div aria-live="polite">{warning||notice||(dirty?"Save edits before approval.":!eligible.length?"Add eligible suppliers to approve.":!state.version?"Generate or save the starter draft before approval.":"Preview both languages before approving.")}</div>
+    <div className="decision"><div aria-live="polite">{warning||notice||(dirty?"Save edits before approval.":!eligible.length?"Add eligible suppliers to approve.":unsaved||!state.version?"Generate or save the starter draft before approval.":"Preview both languages before approving.")}</div>
       <button className="secondary" disabled={busy||!!warning} onClick={()=>run("save")}>Save as draft</button>
-      <button className="secondary" disabled={busy||dirty||state.status==="Rejected"} onClick={()=>run("reject")}>Reject</button>
-      <button disabled={busy||!state.version||!preview||dirty||!!warning||!eligible.length||state.status!=="Draft"} onClick={()=>run("approve")}>{busy?"Working…":"Approve campaign"}</button>
+      <button className="secondary" disabled={busy||unsaved||dirty||state.status==="Rejected"} onClick={()=>run("reject")}>Reject</button>
+      <button disabled={busy||unsaved||!state.version||!preview||dirty||!!warning||!eligible.length||state.status!=="Draft"} onClick={()=>run("approve")}>{busy?"Working…":"Approve campaign"}</button>
     </div></>;
 }

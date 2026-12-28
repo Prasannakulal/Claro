@@ -42,8 +42,8 @@ export async function POST(req:Request) {
     const {matches,rows:found} = searchDirectory(directory.candidates,query,checks,ratings);
     const rows = found.map(c=>({...c,score:ratings.get(c.registration)?.total,status:ratings.get(c.registration)?.status}));
     await log("score",{assessed:ratings.size,shortlisted:rows.length});
-    await log("search_directory",{matches,returned:rows.length,source:directory.label});
-    return Response.json({model:model.id,query,metering,matches,rows,steps,source:directory.label});
+    await log("search_directory",{query,ids:rows.map(c=>c.registration),matches,returned:rows.length,source:directory.label});
+    return Response.json({runId,model:model.id,query,metering,matches,rows,steps,source:directory.label});
   } catch (e) {
     const reason = e instanceof Error && /^HTTP \d{3}$/.test(e.message) ? e.message :
       e instanceof Error && e.name==="TimeoutError" ? "timeout" : "request or storage error";

@@ -46,16 +46,24 @@ export async function refresh(query:Plan, current:Awaited<ReturnType<typeof revi
     steps.push({source:directory,message:reason+" · retained "+current.candidates.length+" saved candidates"});
   }
   const eligible=catalog.candidates.filter(c=>!c.conflict && c.locationHint===query.district && targets.has(c.registration)).slice(0,query.count);
-  for(const c of eligible){
+  // Distinct, fixed hosts. Bound simultaneous downloads and retain directory order in the log.
+  let updated=false;
+  const results=[];
+  for(let i=0;i<eligible.length;i+=4){
+    results.push(...await Promise.all(eligible.slice(i,i+4).map(checkSite)));
+  }
+  steps.push(...results);
+  async function checkSite(c:typeof eligible[number]){
     const source=targets.get(c.registration)!;
     try {
       const {summary}=assess(c.name,await tools.site(c.registration));
+      updated=true;
       checks.set(c.registration,{registration:c.registration,name:c.name,source,kind:"Website",summary,checked:new Date().toISOString()});
-      steps.push({source,message:summary});
+      return {source,message:summary};
     } catch {
-      steps.push({source,message:"Website unavailable or restricted · no new evidence"});
+      return {source,message:"Website unavailable or restricted · no new evidence"};
     }
   }
-  if(eligible.length) await save(tools.folder,"checks.json",[...checks.values()]);
+  if(updated) await save(tools.folder,"checks.json",[...checks.values()]);
   return {catalog,checks,steps};
 }
