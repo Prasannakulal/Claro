@@ -20,3 +20,13 @@ Run `npm run dev` and open http://127.0.0.1:3000. Keep the preview local until a
 The optional local data/excerpt.json contains contact-redacted text from pages 1–2. Data files stay out of Git. Delete local data 30 days after review. A fresh checkout starts empty.
 
 This is a discovery tool. The parser assumes registration-first text order, does not OCR scanned pages and cannot establish district, current eligibility or installer capability. Check the original pages. The full directory still needs testing. No outreach, AI model or database is connected.
+
+## Website evidence and local storage
+
+Run `npm run sites -- --excerpts` to replay the local website text excerpts, replace the SQLite supplier snapshot and append the two checks to the history. The dashboard reads the latest checks from data/checks.json. Rerun after importing another PDF. The optional data/more.json adds selected business facts from directory pages 3–9. All local datasets, including data/site-excerpts.json and data/scout.sqlite, are intentionally excluded from Git.
+
+For a fresh checkout import the directory first. After confirming the sites permit automated access, run `npm run sites -- --live` to request the two configured company pages for matching registrations. This mode uses fixed targets, does not follow redirects and skips restricted or inaccessible robots policies. A failed request is logged and the next company is still checked. Review the per-company output for failures.
+
+- modules/scout/website.ts extracts text using parse5 without executing JavaScript.
+- modules/analyst/evidence.ts compares legal names and looks for explicit installation wording. These signals alone never verify an installer.
+- scripts/check-sites.ts runs the checks and writes local storage. SQLite is for local debugging only. Hosted storage, AI scoring and automated website discovery remain open.
