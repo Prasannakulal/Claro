@@ -85,7 +85,9 @@ Run npm test for the isolated flow, including duplicate submission, consent enfo
 
 ## Hand evaluation and model cost
 
-Use the same environment for the evaluator and the app. With the current private dataset, `npm run evaluate -- --preview` lists 15 cases per provider without calling either model. Run `npm run evaluate` to collect real answers. This uses the configured API keys and can incur charges. It stops on the first provider error for each model. Rerun to resume. Keep the catalog and models unchanged during a batch. The evaluator never saves a campaign or contacts anyone.
+Use the same environment for the evaluator and the app. With the current private dataset, `npm run evaluate -- --preview` lists 15 cases per provider without calling either model. Run `npm run evaluate` to collect real answers. This uses the configured API keys and can incur charges. Each provider runs independently with a 6.5 second gap between cases. HTTP 429, 502, 503 and 504 get up to two retries with increasing delays. A Retry-After longer than two minutes pauses that provider. Rerun to resume missing cases. Avoid running two copies together. Keep the catalog and models unchanged during a batch. The evaluator never saves a campaign or contacts anyone.
+
+Scout evaluation records the model decision before application safeguards. The app checks for an explicit district mention before using a plan, so a guessed location remains visible for grading without triggering a search.
 
 Open /evaluation. Read each response, inspect the evidence for analyst recommendations and record a reason for every correct or incorrect decision. Aim to review the entire set, with at least 25 distinct answers. Each model response counts once, including a whole bilingual draft as one response. Rejected model responses remain visible. Failed connections have no output to review. The latest saved decision per answer determines accuracy. Pick the most consequential error from the incorrect decisions for the report. Explain its impact and the safeguard you used. Approval, eligibility and budget enforcement remain outside the model.
 

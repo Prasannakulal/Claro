@@ -54,3 +54,27 @@ test("distinguish unsupported requests from broken tool output and retain usage"
     assert.equal(report([event],0).total.input,4);
   }
 });
+
+import {retryAfter,runJob} from "../modules/evaluation/retry.ts";
+test("rate limits and service outages respect server wait times then recover",async t=>{
+  const old=process.env.GROQ_API_KEY;
+  process.env.GROQ_API_KEY="test";
+  t.after(()=>{if(old===undefined)delete process.env.GROQ_API_KEY;else process.env.GROQ_API_KEY=old});
+  const replies=[new Response("",{status:429,headers:{"Retry-After":"40"}}),new Response("",{status:503}),Response.json({choices:[]})];
+  const [job]=cases("groq",[],[],async()=>replies.shift()!);
+  const waits:number[]=[],attempts:number[]=[];
+  const ok=await runJob(job,async(_,n)=>{attempts.push(n)},async ms=>{waits.push(ms)});
+  assert.equal(ok,true);
+  assert.deepEqual(attempts,[1,2,3]);
+  assert.deepEqual(waits,[40000,10000]);
+  assert.equal(retryAfter("Thu, 01 Jan 1970 00:00:30 GMT",10000),20000);
+  assert.equal(retryAfter("invalid"),undefined);
+});
+test("pause on long waits and permanent errors and cap repeated rate limits",async()=>{
+  for(const [error,retryAfterMs,expected] of [["HTTP 401",0,1],["HTTP 429",121000,1],["Provider HTTP 429",0,3],["HTTP 503",0,3]] as const){
+    let calls=0;
+    const ok=await runJob({id:"case",execute:async()=>{calls++;return {step:"evaluation",error,retryAfterMs}}},async()=>{},async()=>{});
+    assert.equal(ok,false);
+    assert.equal(calls,expected);
+  }
+});

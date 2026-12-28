@@ -1,6 +1,6 @@
 export type Output={id:string;task:string;prompt:string;rubric:string;answer:string;model:string;elapsedMs:number;at:string};
 export type Grade={id:string;correct:boolean;note:string;at:string};
-export type EventRow={step:string;model?:string;usage?:unknown;metering?:unknown;error?:string;sample?:Output;grade?:Grade;elapsedMs?:number};
+export type EventRow={step:string;retryAfterMs?:number;model?:string;usage?:unknown;metering?:unknown;error?:string;sample?:Output;grade?:Grade;elapsedMs?:number};
 type Usage={calls:number;unknown:number;input:number;output:number;usd:number};
 function empty():Usage{return {calls:0,unknown:0,input:0,output:0,usd:0}}
 function add(total:Usage,value:unknown){

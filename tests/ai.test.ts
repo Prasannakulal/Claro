@@ -48,3 +48,12 @@ test("never send Groq credentials to Gemini",async()=>{
   }), /Check the provider/);
   assert.equal(sent,false);
 });
+
+import {mentionsDistrict} from "../modules/ai/planner.ts";
+test("reject guessed districts before running Scout, including the near-me regression",()=>{
+  assert.equal(mentionsDistrict("Find solar installers near me","Hyderabad"),false);
+  assert.equal(mentionsDistrict("Find installers in Mumbai","Hyderabad"),false);
+  assert.equal(mentionsDistrict("Find installers in Hyderabad","Medchal–Malkajgiri"),false);
+  assert.equal(mentionsDistrict("Find installers in MEDCHAL-MALKAJGIRI","Medchal–Malkajgiri"),true);
+  assert.equal(mentionsDistrict("హైదరాబాద్‌లో ఐదుగురు సోలార్ ఇన్‌స్టాలర్లను కనుగొనండి","Hyderabad"),true);
+});

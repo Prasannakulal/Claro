@@ -2,7 +2,7 @@ import {authorize} from "../../../modules/platform/access";
 import {assessments} from "../../../modules/analyst/store";
 import {refresh} from "../../../modules/scout/refresh";
 import {audit} from "../../../modules/platform/db";
-import { models,plan,keyIssue } from "../../../modules/ai/planner";
+import { models,plan,keyIssue,mentionsDistrict } from "../../../modules/ai/planner";
 import { searchDirectory } from "../../../modules/ai/scout";
 import { review,latestChecks } from "../../../modules/scout/review";
 
@@ -32,6 +32,10 @@ export async function POST(req:Request) {
     const {query,metering} = await plan(provider,goal,key);
     await log("plan",{query,metering});
     if (!query) return Response.json({error:"No valid search. Try 1–50 solar installers in Hyderabad or Medchal-Malkajgiri."},{status:422});
+    if(!mentionsDistrict(goal,query.district)){
+      await log("district_required",{});
+      return Response.json({error:"Please name your district in the goal. Choose Hyderabad or Medchal-Malkajgiri."},{status:422});
+    }
     let [directory,checks] = await Promise.all([review(),latestChecks()]);
     let steps:Awaited<ReturnType<typeof refresh>>["steps"]=[];
     if (live==="on") {

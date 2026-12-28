@@ -17,6 +17,14 @@ const tool = {
   },required:["district","count"],additionalProperties:false}
 };
 
+// A model must never supply a district the user did not mention.
+export function mentionsDistrict(goal:string,district:District){
+  const text=goal.normalize("NFKC");
+  return district==="Hyderabad"
+    ? /\bhyderabad\b|హైదరాబాద్|హైదరాబాదు|हैदराबाद/iu.test(text)
+    : /\b(?:medchal|malkajgiri)\b|మేడ్చల్|మల్కాజిగిరి|मेडचल|मल्काजगिरी/iu.test(text);
+}
+
 export function validate(call: {name:string;arguments:string} | undefined): Plan {
   if (call?.name !== tool.name) throw new Error("Expected one directory search");
   const args = JSON.parse(call.arguments);
