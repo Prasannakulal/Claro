@@ -18,9 +18,10 @@ await Promise.all((["groq","gemini"] as const).map(async provider=>{
   if(issue){console.error(issue);process.exitCode=1;return}
   for(const [i,job] of jobs.entries()){
     if(i)await sleep(6500);
+    console.log(job.id,"running…");
     const ok=await runJob(job,async(event,attempt,delay)=>{
       await audit({...event,at:new Date().toISOString(),caseId:job.id,attempt});
-      console.log(job.id,event.error??"ready for hand review",delay?"· retry in "+Math.ceil(delay/1000)+"s":"");
+      console.log(job.id,event.error??"ready for hand review","·",((event.elapsedMs??0)/1000).toFixed(1)+"s",delay?"· retry in "+Math.ceil(delay/1000)+"s":"");
     });
     if(!ok){
       console.error(provider,"paused. Rerun npm run evaluate later to resume.");

@@ -3,7 +3,7 @@ import {advise} from "../analyst/advisor.ts";
 import type {Assessment} from "../analyst/score.ts";
 import {generate} from "../campaign/generate.ts";
 import {validate,type Member} from "../campaign/rules.ts";
-import {retryAfter} from "./retry.ts";
+import {failureLabel,retryAfter} from "./retry.ts";
 import type {EventRow} from "./report.ts";
 
 const goals=[
@@ -22,7 +22,8 @@ export function cases(provider:Provider,rows:[string,Assessment][],audience:Memb
   // A fresh provider call on each retry also creates a fresh timeout signal.
   const delays=new WeakMap<Error,number>();
   const send:typeof fetch=async(url,opts)=>{
-    const response=await request(url,opts);
+    // Batch jobs can wait longer than the interactive routes.
+    const response=await request(url,provider==="gemini"?{...opts,signal:AbortSignal.timeout(90_000)}:opts);
     if(!response.ok){
       const error=Error("HTTP "+response.status);
       const delay=retryAfter(response.headers.get("retry-after"));
@@ -70,7 +71,7 @@ export function cases(provider:Provider,rows:[string,Assessment][],audience:Memb
         const elapsedMs=Date.now()-start;
         return {step:"evaluation",model:model.id,usage,elapsedMs,sample:{id,task,prompt,rubric,answer,model:model.id,elapsedMs,at}};
       }catch(e){
-        const error=e instanceof Error&&/^(Provider )?HTTP \d{3}$/.test(e.message)?e.message:"Provider unavailable";
+        const error=failureLabel(e);
         return {step:"evaluation",model:model.id,error,retryAfterMs:e instanceof Error?delays.get(e):undefined,elapsedMs:Date.now()-start};
       }
     }

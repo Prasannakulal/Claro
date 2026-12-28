@@ -78,3 +78,33 @@ test("pause on long waits and permanent errors and cap repeated rate limits",asy
     assert.equal(calls,expected);
   }
 });
+
+import {failureLabel} from "../modules/evaluation/retry.ts";
+test("Gemini batch retries timeouts with a fresh 90 second signal, keeping only the reply",async t=>{
+  const old=process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY="test";
+  t.after(()=>{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old});
+  const timeout=t.mock.method(AbortSignal,"timeout");
+  const signals:AbortSignal[]=[],waits:number[]=[];
+  const events:import("../modules/evaluation/report.ts").EventRow[]=[];
+  const [job]=cases("gemini",[],[],async(_,opts)=>{
+    signals.push(opts!.signal!);
+    if(signals.length===1)throw new DOMException("private","TimeoutError");
+    return Response.json({choices:[{message:{tool_calls:[{function:{name:"search_directory",arguments:'{"district":"Hyderabad","count":10}'}}]}}]});
+  });
+  assert.equal(await runJob(job,async event=>{events.push(event)},async ms=>{waits.push(ms)}),true);
+  assert.deepEqual(waits,[5000]);
+  assert.equal(events[0].error,"Request timed out");
+  assert.equal(report(events,0).outputs.size,1);
+  assert.notEqual(signals[0],signals[1]);
+  assert.deepEqual(timeout.mock.calls.filter(c=>c.arguments[0]===90000).map(c=>c.result),signals);
+});
+test("connection errors expose only recognized failure labels and retry transient failures",async()=>{
+  assert.equal(failureLabel(new Error("private",{cause:{code:"ENOTFOUND"}})),"ENOTFOUND");
+  assert.equal(failureLabel(new Error("private",{cause:{code:"secret"}})),"Provider unavailable");
+  assert.equal(failureLabel(new SyntaxError("private")),"Invalid provider JSON");
+  let calls=0;
+  const error=failureLabel(new Error("private",{cause:{code:"ECONNRESET"}}));
+  await runJob({id:"case",execute:async()=>{calls++;return {step:"evaluation",error}}},async()=>{},async()=>{});
+  assert.equal(calls,3);
+});
