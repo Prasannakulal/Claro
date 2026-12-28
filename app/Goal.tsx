@@ -26,7 +26,7 @@ export default function Goal() {
       finally {setBusy(false);}
     }}>
       <select name="provider" aria-label="AI provider" disabled={busy}>
-        <option value="grok">Grok</option><option value="gemini">Gemini</option>
+        <option value="groq">Groq</option><option value="gemini">Gemini</option>
       </select>
       <input name="goal" required maxLength={500} aria-label="Search goal" disabled={busy}
         defaultValue="Find 10 solar installers in Hyderabad"/>

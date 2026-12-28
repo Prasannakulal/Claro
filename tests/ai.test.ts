@@ -6,17 +6,15 @@ import {parseDirectory} from "../modules/scout/tgredco.ts";
 
 const query = {district:"Hyderabad",count:2} as const;
 const call = {name:"search_directory",arguments:JSON.stringify(query)};
-for(const provider of ["grok","gemini"] as const) {
+for(const provider of ["groq","gemini"] as const) {
   test(provider+" parses tool calls and tracks usage",async()=>{
     const result = await plan(provider,"Find two","test",async(url,opts)=>{
       assert.equal(url,models[provider].url);
       assert.equal(JSON.parse(String(opts?.body)).tools.length,1);
-      return Response.json(provider==="grok"?
-        {output:[{type:"reasoning"},{type:"function_call",...call}],usage:{input_tokens:20,output_tokens:10}}:
-        {choices:[{message:{tool_calls:[{function:call}]}}],usage:{prompt_tokens:20,completion_tokens:10}});
+      return Response.json({choices:[{message:{tool_calls:[{function:call}]}}],usage:{prompt_tokens:20,completion_tokens:10}});
     });
     assert.deepEqual(result.query,query);
-    assert.equal(result.metering?.estimatedUSD,provider==="grok"?0.0001:0.000105);
+    assert.equal(result.metering?.estimatedUSD,provider==="groq"?0.000007:0.000105);
   });
 }
 test("refuse unknown tools, out of scope goals and extra arguments",()=>{
@@ -25,8 +23,8 @@ test("refuse unknown tools, out of scope goals and extra arguments",()=>{
     assert.throws(()=>validate({...call,arguments:JSON.stringify({...query,...arg})}));
 });
 test("reject multiple calls and preserve usage",async()=>{
-  const r = await plan("grok","goal","test",async()=>Response.json({
-    output:[1,2].map(()=>({...call,type:"function_call"})),usage:{input_tokens:1,output_tokens:3}}));
+  const r = await plan("groq","goal","test",async()=>Response.json({
+    choices:[{message:{tool_calls:[{function:call},{function:call}]}}],usage:{prompt_tokens:1,completion_tokens:3}}));
   assert.equal(r.query,null);
   assert.equal(r.metering?.output,3);
 });
@@ -43,10 +41,10 @@ test("do not pad results with another district",()=>{
   assert.equal(result.rows.length,1);
   assert.equal(result.rows[0].status,"Needs review");
 });
-test("never send Groq credentials to xAI",async()=>{
+test("never send Groq credentials to Gemini",async()=>{
   let sent=false;
-  await assert.rejects(plan("grok","goal","gsk_example",async()=>{
+  await assert.rejects(plan("gemini","goal","gsk_example",async()=>{
     sent=true; return new Response();
-  }), /Groq key/);
+  }), /Check the provider/);
   assert.equal(sent,false);
 });

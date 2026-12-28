@@ -1,6 +1,6 @@
 export const models = {
-  grok: {id:"grok-4.7", key:"XAI_API_KEY", input:2, output:6,
-    url:"https://api.grok.com/v1/responses"},
+  groq: {id:"openai/gpt-oss-20b", key:"GROQ_API_KEY", input:0.17, output:0.36,
+    url:"https://api.groq.com/openai/v1/chat/completions"},
   gemini: {id:"gemini-helium", key:"GEMINI_API_KEY", input:1.5, output:7.5,
     url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"}
 };
@@ -28,8 +28,7 @@ export function validate(call: {name:string;arguments:string} | undefined): Plan
 
 export function keyIssue(provider:Provider, key:string|undefined) {
   if (!key?.trim()) return "Set "+models[provider].key+" in .env.local and restart Next.js.";
-  if (key.startsWith("gsk_")) return models[provider].key+" looks like a Groq key. Use a key from "+(provider==="grok"?"xAI for Grok":"Google AI Studio for Gemini")+".";
-  if ((provider==="grok" && /^(AIza|AQ\.)/.test(key)) || (provider==="gemini" && key.startsWith("xai-")))
+  if ((provider==="groq" && /^(AIza|AQ\.)/.test(key)) || (provider==="gemini" && key.startsWith("gsk_")) || key.startsWith("xai-"))
     return "Check the provider for "+models[provider].key+".";
 }
 
@@ -37,28 +36,22 @@ export async function plan(provider:Provider, goal:string, key:string, send = fe
   const issue = keyIssue(provider,key.trim());
   if (issue) throw new Error(issue);
   const model = models[provider];
-  const grok = provider === "grok";
   const messages = [{role:"system",content:instruction},{role:"user",content:goal}];
-  const body = grok
-    ? {model:model.id, input:messages, store:false, tools:[{type:"function",...tool}],
-       tool_choice:"required",max_output_tokens:1024}
-    : {model:model.id, messages,tools:[{type:"function",function:tool}],
-       tool_choice:"required",max_tokens:1024};
+  const body = {model:model.id, messages, tools:[{type:"function",function:tool}],
+    tool_choice:"required",max_completion_tokens:1024};
   const response = await send(model.url,{method:"POST",redirect:"error",
     signal:AbortSignal.timeout(30000),headers:{"Content-Type":"application/json",
       Authorization:"Bearer "+key},body:JSON.stringify(body)});
   if (!response.ok) throw new Error("HTTP "+response.status);
   const data = await response.json();
-  const calls = grok ? data.output?.filter((o:{type:string})=>o.type==="function_call")
-    : data.choices?.[0]?.message?.tool_calls;
-  const usage = data.usage;
-  const input = grok ? usage?.input_tokens : usage?.prompt_tokens;
-  const output = grok ? usage?.output_tokens : usage?.completion_tokens;
+  const calls = data.choices?.[0]?.message?.tool_calls;
+  const input = data.usage?.prompt_tokens;
+  const output = data.usage?.completion_tokens;
   const metering = Number.isSafeInteger(input) && Number.isSafeInteger(output)
     ? {input, output, estimatedUSD:(input*model.input+output*model.output)/1e6} : null;
   const call = calls?.length === 1 ? calls[0] : undefined;
   try {
-    return {metering, query:validate(grok ? call : call?.function)};
+    return {metering, query:validate(call?.function)};
   } catch {
     return {metering, query:null};
   }

@@ -31,9 +31,9 @@ For a fresh checkout import the directory first. After confirming the sites perm
 - modules/analyst/evidence.ts compares legal names and looks for explicit installation wording. These signals alone never verify an installer.
 - scripts/check-sites.ts runs the checks and writes local storage. SQLite is for local debugging only. Hosted storage, AI scoring and automated website discovery remain open.
 
-## Grok and Gemini planning
+## Groq and Gemini planning
 
-Set XAI_API_KEY and/or GEMINI_API_KEY in .env.local (see .env.example). Restart Next.js. Select Grok or Gemini and submit a goal such as “Find 10 solar installers in Hyderabad”. Each click uses one selected provider. There is no automatic cross-provider retry. Keep goals free of personal information.
+Set GROQ_API_KEY and/or GEMINI_API_KEY in .env.local (see .env.example). Restart Next.js. Select Groq or Gemini and submit a goal such as “Find 10 solar installers in Hyderabad”. Each click uses one selected provider. There is no automatic cross-provider retry. Keep goals free of personal information.
 
 1. app/Goal.tsx submits a same-origin local POST to /api/scout.
 2. modules/ai/planner.ts sends the instruction, goal and tool schema, then validates one search_directory call. Provider-specific request and response formats stay here.

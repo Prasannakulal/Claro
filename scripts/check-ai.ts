@@ -2,7 +2,7 @@ import { models,plan,keyIssue } from "../modules/ai/planner.ts";
 import { searchDirectory } from "../modules/ai/scout.ts";
 import { review,latestChecks } from "../modules/scout/review.ts";
 const [directory,checks] = await Promise.all([review(),latestChecks()]);
-for (const provider of ["gemini","grok"] as const) {
+for (const provider of ["gemini","groq"] as const) {
   const key = process.env[models[provider].key]?.trim() || "";
   const issue = keyIssue(provider,key);
   if (issue) {console.log(provider,issue);continue;}

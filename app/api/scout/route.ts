@@ -10,7 +10,7 @@ export async function POST(req:Request) {
       || new URL(origin).host !== req.headers.get("host") || !req.headers.get("content-type")?.startsWith("application/json"))
     return Response.json({error:"Local preview only"},{status:403});
   const {provider,goal} = await req.json().catch(()=>null) ?? {};
-  if ((provider!=="grok" && provider!=="gemini") || typeof goal!=="string" || !goal.trim() || goal.length>500)
+  if ((provider!=="groq" && provider!=="gemini") || typeof goal!=="string" || !goal.trim() || goal.length>500)
     return Response.json({error:"Choose a provider and enter a goal up to 500 characters."},{status:400});
   const model = models[provider as keyof typeof models];
   const key = process.env[model.key]?.trim();
