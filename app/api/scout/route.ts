@@ -1,3 +1,4 @@
+import {assessments} from "../../../modules/analyst/store";
 import {refresh} from "../../../modules/scout/refresh";
 import { appendFile,mkdir } from "node:fs/promises";
 import { models,plan,keyIssue } from "../../../modules/ai/planner";
@@ -38,7 +39,10 @@ export async function POST(req:Request) {
       ({catalog:directory,checks,steps}=await refresh(query,directory,checks));
       for (const step of steps) await log("refresh",step);
     }
-    const {matches,rows} = searchDirectory(directory.candidates,query,checks);
+    const ratings = await assessments(directory.candidates,checks);
+    const {matches,rows:found} = searchDirectory(directory.candidates,query,checks,ratings);
+    const rows = found.map(c=>({...c,score:ratings.get(c.registration)?.total,status:ratings.get(c.registration)?.status}));
+    await log("score",{assessed:ratings.size,shortlisted:rows.length});
     await log("search_directory",{matches,returned:rows.length,source:directory.label});
     return Response.json({model:model.id,query,metering,matches,rows,steps,source:directory.label});
   } catch (e) {

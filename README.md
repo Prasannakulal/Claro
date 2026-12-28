@@ -47,3 +47,12 @@ The default search uses imported records. Select the refresh checkbox for a fres
 Review source terms before enabling the checkbox. The LLM chooses a district and count. The server refreshes the fixed TGREDCO PDF and checks matching configured company pages (Four Solar and Aditi Solar). It never fetches URLs supplied by the model. The dashboard and JSONL log distinguish live results from fallback. If the PDF is unreadable, below 50 rows, or loses over 20% of the previous total or requested district count, the previous directory is retained. This is a heuristic for partial downloads.
 
 The web app uses data/results.json and data/checks.json. The separate SQLite debug snapshot is rebuilt by the sites CLI. Do not commit any of these files. PM Surya Ghar scheme rows without TSRE IDs are omitted and reported by page. Conflicting registrations appear in review but are excluded from automatic results. An address clue does not establish service area. The PDF remains a supplier directory, not a list of verified installers.
+
+## Analyst
+
+Open /analyst to inspect directory-to-website comparisons. Search by name or TSRE number to include directory-only records. Scout ranks by the same score. The score measures support for a supplier identity, location and claimed services. It cannot predict reliability or validate workmanship.
+
+- modules/analyst/store.ts combines the current PDF with optional private data/research.json (an array of Research objects defined in score.ts) and website checks. The local research snapshot contains 16 curated website comparisons. It must be provisioned separately in private storage for a hosted review. A clean checkout never invents comparison data.
+- modules/analyst/score.ts applies explicit weights. View the breakdown in the UI. A mismatched name or page prevents reuse of an outdated review. Resolve office discrepancies by checking the linked sources.
+- modules/analyst/advisor.ts asks Gemini or Groq to prioritize an allowed next check for up to 25 rows. Only row indices and structured signals reach the model. The advisor cannot change scores or approve contacts. Invalid batches are rejected. The endpoint logs usage and decisions in data/runs.jsonl.
+- Run npm test for rule and model contract tests. To exercise live planning, start Next.js, open /analyst, select a provider and click Suggest next checks. Keep the site local until authentication and durable storage are configured.

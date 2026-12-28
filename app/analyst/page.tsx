@@ -1,0 +1,38 @@
+import {review, latestChecks} from "../../modules/scout/review";
+import {assessments} from "../../modules/analyst/store";
+import Advice from "./Advice";
+
+export const dynamic="force-dynamic";
+
+export default async function Analyst({searchParams}:{searchParams:Promise<{q?:string}>}) {
+  const q=String((await searchParams).q||"").trim().toLowerCase();
+  const [directory,checks]=await Promise.all([review(),latestChecks()]);
+  const ratings=await assessments(directory.candidates,checks);
+  const all=directory.candidates.map(c=>({c,a:ratings.get(c.registration)!}));
+  const reviewed=all.filter(({a})=>a.review||a.live);
+  const rows=(q?all.filter(({c})=>(c.name+" "+c.registration).toLowerCase().includes(q)):reviewed)
+    .sort((x,y)=>y.a.total-x.a.total);
+  return <><header><strong>Engineer Network</strong><a href="/">← Scout</a></header><main>
+    <small>02 &nbsp; / &nbsp; ANALYST</small><h1>Supplier evidence</h1>
+    <p>Scores measure evidence for identity, location and solar services. Work quality and availability remain unverified.</p>
+    <section>{[["Cross-checked",reviewed.length],["Strong evidence",reviewed.filter(x=>x.a.status==="Strong evidence").length],
+      ["Needs review",reviewed.filter(x=>x.a.flags.length).length],["Not enough evidence",reviewed.filter(x=>x.a.status==="Not enough evidence").length]].map(([label,value])=>
+      <div key={label}><small>{label}</small><h3>{value}</h3></div>)}</section>
+    <details><summary>How scores work</summary><p>Registration earns 20 points. A company name match earns 25 or a brand match earns 10. Matching postal codes earn 20. Installation descriptions earn 35, solar EPC earns 25 and keyword matches alone earn 10. Flags cap the score at 49. Conflicting registrations score zero. Strong evidence requires 85 points and matching postal codes.</p></details>
+    <form><input name="q" defaultValue={q} aria-label="Search all suppliers" placeholder="Search all names or IDs"/><button>Search</button>{q&&<a href="/analyst">Show cross-checks</a>}</form>
+    {!rows.length && <p>No matching reviews. Search a registration or run a website check in Scout.</p>}
+    {rows.length>0 && <Advice ids={rows.filter(x=>x.a.review||x.a.live).slice(0,25).map(x=>x.c.registration)}/>}
+    {rows.map(({c,a})=><article className="evidence" key={c.registration}>
+      <div className="heading"><div><small>{c.registration} · {c.locationHint}</small><h3>{c.name}</h3></div>
+      <div><strong>{a.total}/100</strong> <span>{a.status}</span></div></div>
+      {a.flags.map(f=><p key={f} className="flag">{f}</p>)}
+      {a.review && <p>{a.review.note}</p>}
+      {a.live && <p>Automated website check · {a.live.checked?.slice(0,10)} · {a.live.summary}</p>}
+      <details><summary>Score breakdown and sources</summary>
+        <ul>{a.reasons.map(r=><li key={r.label}>{r.label} · {r.points} points</li>)}</ul>
+        {a.review && <p>Reviewed {a.review.checked} · Directory PIN {a.review.pdfPin||"unknown"} · Website PIN {a.review.webPin||"unknown"}</p>}
+        {[...new Set([...c.sources,...(a.review?.urls||[]),...(a.live?.source?[a.live.source]:[])])].map(url=>
+          <div key={url}><a href={url} target="_blank" rel="noreferrer">{url.includes("#page=")?"TGREDCO page "+url.split("=").pop():new URL(url).hostname+new URL(url).pathname} ↗</a></div>)}
+      </details></article>)}
+  </main></>;
+}

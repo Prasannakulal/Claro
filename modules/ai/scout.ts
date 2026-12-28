@@ -1,9 +1,11 @@
 import type { Candidate } from "../scout/tgredco.ts";
 import type { Plan } from "./planner.ts";
 
-export function searchDirectory(candidates:Candidate[], query:Plan, evidence:Map<string,{name:string;summary:string}>) {
+export function searchDirectory(candidates:Candidate[], query:Plan, evidence:Map<string,{name:string;summary:string}>, ratings?: Map<string,{total:number}>) {
   const matches = candidates.filter(c=>!c.conflict && c.locationHint===query.district);
   function priority(c:Candidate) {
+    const rating=ratings?.get(c.registration);
+    if(rating) return rating.total;
     const check = evidence.get(c.registration);
     if (check?.name !== c.name) return 0;
     if (check.summary === "Name match · installation mentioned") return 2;

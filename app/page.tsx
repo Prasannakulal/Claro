@@ -14,7 +14,7 @@ export default async function Home({searchParams}: {searchParams: Promise<{q?:st
       <small>01 &nbsp; / &nbsp; SCOUT</small>
       <h1>Supplier discovery</h1>
       <p>Review potential partners from the <a href={directory}>TGREDCO directory ↗</a>. Installation services and district still need verification.</p>
-      <Goal/><section><div><small>DATA SOURCE</small><h3>{result.label}</h3></div>
+      <a className="open" href="/analyst">02 &nbsp; Review evidence and scores →</a><Goal/><section><div><small>DATA SOURCE</small><h3>{result.label}</h3></div>
         <div><small>CANDIDATES</small><h3>{result.candidates.length}</h3></div>
         <div><small>DUPLICATES MERGED</small><h3>{result.duplicates}</h3></div>
         <div><small>PARSE ISSUES</small><h3>{result.issues.length}</h3></div></section>

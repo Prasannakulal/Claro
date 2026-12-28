@@ -9,3 +9,4 @@ table{border-collapse:collapse;text-align:left;width:100%;min-width:720px}th,td{
 .planner input{flex:1;min-width:min(240px,100%)}.planner form{margin:14px 0}
 .planner small{letter-spacing:0;font-weight:400}.planner [role=alert]{color:#992e16}
 .planner button:disabled{opacity:.6}.planner ol{max-height:300px;overflow:auto}
+header a{color:white}.open{font-weight:600}.evidence{padding:22px;margin:16px 0}.heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px}.flag{color:#85400d;font-weight:600}summary{cursor:pointer;color:#066953}details p{margin-top:14px}
