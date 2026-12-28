@@ -1,0 +1,70 @@
+export const segments = ["install","epc"] as const;
+export type Segment = typeof segments[number];
+export const titles = {install:"Installation teams",epc:"Solar EPC firms"};
+export type Member = {id:string;name:string;segment:Segment};
+export const fields = ["angle","reason","english","followUp","telugu","followUpTe"] as const;
+export type Offer = Record<typeof fields[number],string> & {reward:number};
+export type Draft = Record<Segment,Offer>;
+export type State = {version:number;status:"Draft"|"Approved"|"Rejected";draft:Draft;audience:Member[];source:string;updated:string};
+export const starter:Draft = {
+  install:{angle:"Practical training for field crews",reason:"Installation teams can use a hands-on session to practice commissioning and fault checks.",reward:500,
+    english:"Would a practical workshop on rooftop solar commissioning help your crew? Register your interest in the installer network.",
+    followUp:"Still interested in the commissioning workshop? You can review the training plan before deciding.",
+    telugu:"మీ బృందానికి సోలార్ ప్యానెళ్ల ఏర్పాటు తర్వాత చేసే పరీక్షలపై శిక్షణ కావాలా? ఇన్‌స్టాలర్ల నెట్‌వర్క్‌లో చేరేందుకు మీ ఆసక్తిని నమోదు చేయండి.",
+    followUpTe:"శిక్షణపై ఇంకా ఆసక్తి ఉందా? నిర్ణయం తీసుకునే ముందు శిక్షణ వివరాలు చూడండి."},
+  epc:{angle:"A shared project handover process",reason:"EPC firms coordinate multiple teams. A handover kit can help them document inspections and maintenance responsibilities.",reward:800,
+    english:"Do you coordinate solar projects across teams? Explore a partner network with a handover kit for inspections and maintenance.",
+    followUp:"Would a shared checklist help your next project handover? Review the proposed partner kit.",
+    telugu:"మీరు పలు బృందాలతో సౌర విద్యుత్ ప్రాజెక్టులు నిర్వహిస్తున్నారా? తనిఖీలు, నిర్వహణ కోసం ప్రాజెక్టు అప్పగింత కిట్‌ను అందించే భాగస్వాముల నెట్‌వర్క్ వివరాలు చూడండి.",
+    followUpTe:"మీ తదుపరి ప్రాజెక్టు అప్పగింతకు తనిఖీ జాబితా ఉపయోగపడుతుందా? ప్రతిపాదిత కిట్ వివరాలు చూడండి."}
+};
+export function message(s:Segment,offer:Offer,te:boolean,follow:boolean) {
+  const body=te?(follow?offer.followUpTe:offer.telugu):(follow?offer.followUp:offer.english);
+  const benefit=te?(s==="install"?"శిక్షణ":"ప్రాజెక్టు అప్పగింత కిట్"):(s==="install"?"training":"handover kit");
+  return te ? `పరీక్ష కోసం మాత్రమే. ${body}\nప్రతిపాదిత ప్రయోజనం: ₹${offer.reward} విలువైన ${benefit}. ఇది నిజమైన ఆఫర్ కాదు. సందేశాలు ఆపడానికి STOP అని పంపండి.`
+    : `Test only. ${body}\nProposed benefit: ${benefit} worth ₹${offer.reward}. No real reward is offered. Reply STOP to opt out.`;
+}
+export function budget(draft:Draft,audience:Member[]) {
+  const ids=new Set<string>();
+  let total=0;
+  for(const s of segments) {
+    const amount=draft?.[s]?.reward;
+    if(!Number.isSafeInteger(amount)||amount<1||amount>1000) throw Error("Each benefit must be ₹1–₹1,000 in whole rupees.");
+  }
+  for(const m of audience) {
+    if(!m.id||ids.has(m.id)||!segments.includes(m.segment)) throw Error("Each recipient must appear once.");
+    ids.add(m.id);
+    total+=draft[m.segment].reward;
+    if(total>50000) throw Error("Combined budget exceeds ₹50,000.");
+  }
+  return total;
+}
+export function validate(raw:Draft,audience:Member[]):Draft {
+  budget(raw,audience);
+  const draft=structuredClone(starter);
+  for(const s of segments){
+    draft[s].reward=raw[s].reward;
+    for(const f of fields){
+      const v=raw[s][f];
+      if(typeof v!=="string"||v.trim().length<5||v.length>500)throw Error("Each text field needs 5–500 characters.");
+      if(f==="telugu"||f==="followUpTe"){
+        if(!/[\u0C00-\u0C7F]/.test(v))throw Error("Telugu messages require Telugu script.");
+      }else if(!/[a-z]/i.test(v))throw Error("English text required.");
+      if(/[0-9₹$\u0c66-\u0c6f]|https?:|www\.|guaranteed|limited time|claro|act now|హామీ/i.test(v))
+        throw Error("Keep amounts, links, company claims, urgency and guarantees out of the copy.");
+      draft[s][f]=v.trim();
+    }
+  }
+  return draft;
+}
+export function transition(current:State,action:string,raw:Draft,audience:Member[],source=current.source):State {
+  if(!["save","reject","approve","generate"].includes(action))throw Error("Unknown action");
+  const draft=action==="reject"?current.draft:validate(raw,audience);
+  if(action==="approve"){
+    if(!current.version||current.status!=="Draft"||!audience.length)throw Error("A nonempty draft is required.");
+    if(JSON.stringify(draft)!==JSON.stringify(current.draft)||JSON.stringify(current.audience)!==JSON.stringify(audience))
+      throw Error("Save changes and review the audience before approval.");
+  }
+  return {version:current.version+1,updated:new Date().toISOString(),draft,audience,source,
+    status:action==="approve"?"Approved":action==="reject"?"Rejected":"Draft"};
+}

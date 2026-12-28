@@ -13,7 +13,7 @@ export default async function Analyst({searchParams}:{searchParams:Promise<{q?:s
   const rows=(q?all.filter(({c})=>(c.name+" "+c.registration).toLowerCase().includes(q)):reviewed)
     .sort((x,y)=>y.a.total-x.a.total);
   return <><header><strong>Engineer Network</strong><a href="/">← Scout</a></header><main>
-    <small>02 &nbsp; / &nbsp; ANALYST</small><h1>Supplier evidence</h1>
+    <small>02 &nbsp; / &nbsp; ANALYST</small><h1>Supplier evidence</h1><a className="open" href="/campaign">03 &nbsp; Review campaign →</a>
     <p>Scores measure evidence for identity, location and solar services. Work quality and availability remain unverified.</p>
     <section>{[["Cross-checked",reviewed.length],["Strong evidence",reviewed.filter(x=>x.a.status==="Strong evidence").length],
       ["Needs review",reviewed.filter(x=>x.a.flags.length).length],["Not enough evidence",reviewed.filter(x=>x.a.status==="Not enough evidence").length]].map(([label,value])=>

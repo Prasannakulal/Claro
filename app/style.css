@@ -10,3 +10,9 @@ table{border-collapse:collapse;text-align:left;width:100%;min-width:720px}th,td{
 .planner small{letter-spacing:0;font-weight:400}.planner [role=alert]{color:#992e16}
 .planner button:disabled{opacity:.6}.planner ol{max-height:300px;overflow:auto}
 header a{color:white}.open{font-weight:600}.evidence{padding:22px;margin:16px 0}.heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px}.flag{color:#85400d;font-weight:600}summary{cursor:pointer;color:#066953}details p{margin-top:14px}
+.campaigns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:18px}
+.campaigns fieldset{padding:0;border:0;min-width:0}.campaigns label{display:block;margin-top:16px;font-weight:600;font-size:14px}
+.campaigns input,.campaigns textarea{display:block;width:100%;margin-top:6px;font:400 16px/1.5 system-ui;border:1px solid #c9d5cb;border-radius:8px;padding:10px;resize:vertical}
+.campaigns p{padding:12px;background:#f5f7f4;margin:8px 0 16px;border-radius:8px;overflow-wrap:anywhere}
+.decision{position:sticky;bottom:0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:white;border:1px solid #dae1d9;border-radius:12px;padding:16px}.decision div{flex:1 1 240px}
+button.secondary{background:white;color:#125543}button:disabled{opacity:.45;cursor:default}

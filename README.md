@@ -56,3 +56,9 @@ Open /analyst to inspect directory-to-website comparisons. Search by name or TSR
 - modules/analyst/score.ts applies explicit weights. View the breakdown in the UI. A mismatched name or page prevents reuse of an outdated review. Resolve office discrepancies by checking the linked sources.
 - modules/analyst/advisor.ts asks Gemini or Groq to prioritize an allowed next check for up to 25 rows. Only row indices and structured signals reach the model. The advisor cannot change scores or approve contacts. Invalid batches are rejected. The endpoint logs usage and decisions in data/runs.jsonl.
 - Run npm test for rule and model contract tests. To exercise live planning, start Next.js, open /analyst, select a provider and click Suggest next checks. Keep the site local until authentication and durable storage are configured.
+
+## Campaign review
+
+Open /campaign from Analyst. The audience consists of strong evidence matches across the local catalog, one proposed seat per registration. Installation evidence places a candidate in the training group, while solar EPC evidence places it in the handover group. The illustrated ₹500 and ₹800 benefits are suggestions. Only aggregate counts go to Gemini or Groq.
+
+Generate a draft or save the starter. Edit the amounts and wording, preview both languages, then approve or reject. Review all claims manually. No messaging integration is active. modules/campaign/rules.ts validates one active campaign across both segments and generates the test disclaimer, amount and opt-out text. New drafts supersede approval. The store uses local file locking and a revision check for stale edits. Local preview has no authenticated reviewer identity and must stay private.

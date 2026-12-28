@@ -1,0 +1,38 @@
+import {mkdir,readFile,writeFile,rename,unlink} from "node:fs/promises";
+import {review,latestChecks} from "../scout/review.ts";
+import {assessments} from "../analyst/store.ts";
+import {starter,transition,type State,type Member,type Draft} from "./rules.ts";
+
+export async function eligible(){
+  const [directory,checks]=await Promise.all([review(),latestChecks()]);
+  const scores=await assessments(directory.candidates,checks);
+  const members:Member[]=[];
+  for(const c of directory.candidates){
+    const a=scores.get(c.registration)!;
+    if(a.status==="Strong evidence" && (a.service==="install"||a.service==="epc"))
+      members.push({id:c.registration,name:c.name,segment:a.service});
+  }
+  return members;
+}
+
+export async function loadCampaign(audience:Member[],folder="data"):Promise<State>{
+  try{return JSON.parse(await readFile(folder+"/campaign.json","utf8"))}
+  catch(error){
+    if((error as NodeJS.ErrnoException).code!=="ENOENT")throw error;
+    return {version:0,status:"Draft",draft:starter,source:"Starter template",updated:"",audience};
+  }
+}
+
+export async function commit(version:number,action:string,raw:Draft,audience:Member[],source?:string,folder="data"){
+  await mkdir(folder,{recursive:true});
+  const lock=folder+"/campaign.lock";
+  await writeFile(lock,"",{flag:"wx"});
+  try{
+    const current=await loadCampaign(audience,folder);
+    if(version!==current.version)throw Error("Stale draft. Reload before editing.");
+    const state=transition(current,action,raw,audience,source);
+    await writeFile(folder+"/campaign.tmp",JSON.stringify(state),{mode:0o600});
+    await rename(folder+"/campaign.tmp",folder+"/campaign.json");
+    return state;
+  }finally{await unlink(lock)}
+}
