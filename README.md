@@ -30,3 +30,14 @@ For a fresh checkout import the directory first. After confirming the sites perm
 - modules/scout/website.ts extracts text using parse5 without executing JavaScript.
 - modules/analyst/evidence.ts compares legal names and looks for explicit installation wording. These signals alone never verify an installer.
 - scripts/check-sites.ts runs the checks and writes local storage. SQLite is for local debugging only. Hosted storage, AI scoring and automated website discovery remain open.
+
+## Grok and Gemini planning
+
+Set XAI_API_KEY and/or GEMINI_API_KEY in .env.local (see .env.example). Restart Next.js. Select Grok or Gemini and submit a goal such as “Find 10 solar installers in Hyderabad”. Each click uses one selected provider. There is no automatic cross-provider retry. Keep goals free of personal information.
+
+1. app/Goal.tsx submits a same-origin local POST to /api/scout.
+2. modules/ai/planner.ts sends the instruction, goal and tool schema, then validates one search_directory call. Provider-specific request and response formats stay here.
+3. modules/ai/scout.ts filters by exact location clue, giving earlier positions to name and service mentions. It never promotes a record to verified. Check the parsed district and count against the goal.
+4. data/runs.jsonl records local runs without raw goals or keys. Dollar estimates apply standard text rates to reported input and output tokens. Caching, free allowances and actual billing may differ. Check provider invoices before reporting cost.
+
+The tool searches imported records only. It does not run a fresh crawl. The API is restricted to localhost during development and needs authenticated access before deployment. Run npm test for offline provider contract checks.

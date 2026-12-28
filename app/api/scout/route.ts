@@ -1,0 +1,42 @@
+import { appendFile,mkdir } from "node:fs/promises";
+import { models,plan } from "../../../modules/ai/planner";
+import { searchDirectory } from "../../../modules/ai/scout";
+import { review,latestChecks } from "../../../modules/scout/review";
+
+let busy = false;
+export async function POST(req:Request) {
+  const origin = req.headers.get("origin");
+  if (!origin || !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+      || new URL(origin).host !== req.headers.get("host") || !req.headers.get("content-type")?.startsWith("application/json"))
+    return Response.json({error:"Local preview only"},{status:403});
+  const {provider,goal} = await req.json().catch(()=>null) ?? {};
+  if ((provider!=="grok" && provider!=="gemini") || typeof goal!=="string" || !goal.trim() || goal.length>500)
+    return Response.json({error:"Choose a provider and enter a goal up to 500 characters."},{status:400});
+  const model = models[provider as keyof typeof models];
+  const key = process.env[model.key]?.trim();
+  if (!key) return Response.json({error:"Set "+model.key+" in .env.local and restart Next.js."},{status:503});
+  if (busy) return Response.json({error:"A run is in progress."},{status:429});
+  busy=true;
+  const start = Date.now();
+  const runId = crypto.randomUUID();
+  async function log(step:string,details:object) {
+    await appendFile("data/runs.jsonl",JSON.stringify({runId,at:new Date().toISOString(),
+      model:model.id,elapsedMs:Date.now()-start,step,...details})+"\n",{mode:0o600});
+  }
+  try {
+    await mkdir("data",{recursive:true});
+    await log("start",{});
+    const {query,metering} = await plan(provider,goal,key);
+    await log("plan",{query,metering});
+    if (!query) return Response.json({error:"No valid search. Try 1–50 solar installers in Hyderabad or Medchal-Malkajgiri."},{status:422});
+    const [directory,checks] = await Promise.all([review(),latestChecks()]);
+    const {matches,rows} = searchDirectory(directory.candidates,query,checks);
+    await log("search_directory",{matches,returned:rows.length,source:directory.label});
+    return Response.json({model:model.id,query,metering,matches,rows,source:directory.label});
+  } catch (e) {
+    const reason = e instanceof Error && /^HTTP \d{3}$/.test(e.message) ? e.message :
+      e instanceof Error && e.name==="TimeoutError" ? "timeout" : "request or storage error";
+    await log("failed",{reason}).catch(()=>{});
+    return Response.json({error:"Scout failed ("+reason+"). Check the selected provider or try the other one."},{status:502});
+  } finally { busy=false; }
+}

@@ -1,0 +1,13 @@
+import type { Candidate } from "../scout/tgredco.ts";
+import type { Plan } from "./planner.ts";
+
+export function searchDirectory(candidates:Candidate[], query:Plan, evidence:Map<string,{name:string;summary:string}>) {
+  const matches = candidates.filter(c=>c.locationHint===query.district);
+  function priority(c:Candidate) {
+    const check = evidence.get(c.registration);
+    if (check?.name !== c.name) return 0;
+    if (check.summary === "Name match · installation mentioned") return 2;
+    return check.summary.startsWith("Name match") ? 1 : 0;
+  }
+  return {matches:matches.length, rows:matches.sort((a,b)=>priority(b)-priority(a)).slice(0,query.count)};
+}
