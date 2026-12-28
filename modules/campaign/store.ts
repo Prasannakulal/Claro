@@ -1,3 +1,4 @@
+import {invitations,record} from "../onboarding/testers.ts";
 import {mkdir,readFile,writeFile,rename,unlink} from "node:fs/promises";
 import {review,latestChecks} from "../scout/review.ts";
 import {assessments} from "../analyst/store.ts";
@@ -24,13 +25,28 @@ export async function loadCampaign(audience:Member[],folder="data"):Promise<Stat
 }
 
 export async function commit(version:number,action:string,raw:Draft,audience:Member[],source?:string,folder="data"){
+  return change(folder,current=>{
+    if(version!==current.version)throw Error("Stale draft. Reload before editing.");
+    const state=transition(current,action,raw,audience,source);
+    if(action==="approve")state.invites=invitations(state);
+    return state;
+  });
+}
+
+export async function respond(token:string,event:string,district:string,skill:string,consent:boolean,folder="data"){
+  return change(folder,current=>{
+    record(current,token,event,district,skill,consent);
+    return current;
+  });
+}
+
+async function change(folder:string,update:(state:State)=>State){
   await mkdir(folder,{recursive:true});
   const lock=folder+"/campaign.lock";
   await writeFile(lock,"",{flag:"wx"});
   try{
-    const current=await loadCampaign(audience,folder);
-    if(version!==current.version)throw Error("Stale draft. Reload before editing.");
-    const state=transition(current,action,raw,audience,source);
+    const current=await loadCampaign([],folder);
+    const state=update(current);
     await writeFile(folder+"/campaign.tmp",JSON.stringify(state),{mode:0o600});
     await rename(folder+"/campaign.tmp",folder+"/campaign.json");
     return state;

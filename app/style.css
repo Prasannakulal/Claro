@@ -16,3 +16,4 @@ header a{color:white}.open{font-weight:600}.evidence{padding:22px;margin:16px 0}
 .campaigns p{padding:12px;background:#f5f7f4;margin:8px 0 16px;border-radius:8px;overflow-wrap:anywhere}
 .decision{position:sticky;bottom:0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:white;border:1px solid #dae1d9;border-radius:12px;padding:16px}.decision div{flex:1 1 240px}
 button.secondary{background:white;color:#125543}button:disabled{opacity:.45;cursor:default}
+.join{max-width:540px}.signup{display:grid;grid-template-columns:minmax(0,1fr);background:white;border:1px solid #dae1d9;border-radius:16px;padding:20px}.signup select{display:block;width:100%;padding:12px;border:1px solid #c9d5cb;border-radius:8px;font:inherit;background:white}

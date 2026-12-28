@@ -62,3 +62,11 @@ Open /analyst to inspect directory-to-website comparisons. Search by name or TSR
 Open /campaign from Analyst. The audience consists of strong evidence matches across the local catalog, one proposed seat per registration. Installation evidence places a candidate in the training group, while solar EPC evidence places it in the handover group. The illustrated ₹500 and ₹800 benefits are suggestions. Only aggregate counts go to Gemini or Groq.
 
 Generate a draft or save the starter. Edit the amounts and wording, preview both languages, then approve or reject. Review all claims manually. No messaging integration is active. modules/campaign/rules.ts validates one active campaign across both segments and generates the test disclaimer, amount and opt-out text. New drafts supersede approval. The store uses local file locking and a revision check for stale edits. Local preview has no authenticated reviewer identity and must stay private.
+
+## Tester walkthrough and learning loop
+
+Approve a saved campaign in preview mode. This creates up to five unguessable tester links, one per proposed seat. They are local, single-campaign demonstrations. Do not contact listed businesses. Share only with yourself and consenting testers after private hosting is available. Each link accepts one final signup or opt-out. The opened response is explicit. Pending links are unknown and never counted as ignored.
+
+On the test page, select a district and skill, consent and join. The district leaderboard shows generated aliases and 10 demo points for signup. No personal contact details are required. Return to /campaign and reload, then request a suggested experiment. Only aggregate outcomes go to the selected model. Review the recommendation manually before editing. A rejection or replacement invalidates all previous links and clears their individual responses. Aggregate AI runs are stored in data/runs.jsonl. Keep the private test data local and remove it 30 days after review.
+
+Run npm test for the isolated flow, including duplicate submission, consent enforcement, revocation, budget boundaries and model stubs. Model stubs are not live evaluation results.

@@ -1,3 +1,4 @@
+import type {Invite} from "../onboarding/testers.ts";
 export const segments = ["install","epc"] as const;
 export type Segment = typeof segments[number];
 export const titles = {install:"Installation teams",epc:"Solar EPC firms"};
@@ -5,7 +6,7 @@ export type Member = {id:string;name:string;segment:Segment};
 export const fields = ["angle","reason","english","followUp","telugu","followUpTe"] as const;
 export type Offer = Record<typeof fields[number],string> & {reward:number};
 export type Draft = Record<Segment,Offer>;
-export type State = {version:number;status:"Draft"|"Approved"|"Rejected";draft:Draft;audience:Member[];source:string;updated:string};
+export type State = {invites?:Invite[];version:number;status:"Draft"|"Approved"|"Rejected";draft:Draft;audience:Member[];source:string;updated:string};
 export const starter:Draft = {
   install:{angle:"Practical training for field crews",reason:"Installation teams can use a hands-on session to practice commissioning and fault checks.",reward:500,
     english:"Would a practical workshop on rooftop solar commissioning help your crew? Register your interest in the installer network.",

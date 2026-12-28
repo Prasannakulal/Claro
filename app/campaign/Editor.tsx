@@ -1,4 +1,5 @@
 "use client";
+import {outcomes} from "../../modules/onboarding/testers";
 import {useState} from "react";
 import {segments,titles,fields,message,budget,type Member,type State,type Segment,type Offer} from "../../modules/campaign/rules";
 
@@ -7,6 +8,7 @@ export default function Editor({initial,eligible}:{initial:State;eligible:Member
   const [state,setState]=useState(initial);
   const [draft,setDraft]=useState(initial.draft);
   const [provider,setProvider]=useState("gemini");
+  const [advice,setAdvice]=useState("");
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [preview,setPreview]=useState(false);
@@ -23,6 +25,11 @@ export default function Editor({initial,eligible}:{initial:State;eligible:Member
         body:JSON.stringify({action,version:state.version,draft,provider})});
       const data=await res.json();
       if(!res.ok)return setNotice(data.error);
+      if(action==="learn"){
+        setAdvice(data.advice);setNotice(data.usage?"Estimated cost $"+data.usage.estimatedUSD.toFixed(6):"Suggestion ready");
+        return;
+      }
+      setAdvice("");
       setState(data.state);setDraft(data.state.draft);setPreview(action==="generate"||action==="approve");
       setNotice(data.state.status+" recorded."+ (data.usage?" Estimated cost $"+data.usage.estimatedUSD.toFixed(6):""));
     }catch{setNotice("Unable to reach the server. Reload to check the saved version.")}
@@ -40,7 +47,7 @@ export default function Editor({initial,eligible}:{initial:State;eligible:Member
       <button disabled={busy||dirty} onClick={()=>run("generate")}>Generate new draft</button>
       <button className="secondary" onClick={()=>setPreview(!preview)}>{preview?"Edit copy":"Preview messages"}</button>
     </form>
-    <small>One active campaign. A new draft replaces the current version and requires fresh approval. Only segment counts go to the provider.</small></div>
+    <small>One active campaign. A new draft replaces the current version and requires fresh approval. Only aggregate counts go to the provider.</small></div>
     <div className="campaigns">{segments.map(s=>{
       const offer=draft[s],people=eligible.filter(m=>m.segment===s);
       return <article className="evidence" key={s}><small>{people.length} PROPOSED · {s==="install"?"TRAINING":"HANDOVER KIT"}</small>
@@ -55,6 +62,15 @@ export default function Editor({initial,eligible}:{initial:State;eligible:Member
           {fields.map(f=><label key={f}>{labels[f]}<textarea maxLength={500} rows={f==="angle"?2:4} value={offer[f]} onChange={e=>edit(s,{[f]:e.target.value})}/></label>)}</fieldset>}
       </article>
     })}</div>
+    {state.status==="Approved"&&!dirty&&<article className="evidence">
+      <h3>Tester invitations</h3>
+      <p>Use one link per consenting tester on this device. Reload to see recorded responses. A new draft or rejection deactivates these links and clears the current responses.</p>
+      {state.invites?.map((i,n)=><div key={i.token}><a target="_blank" rel="noreferrer" href={"/join/"+i.token}>Tester {n+1} · {titles[i.segment]} ↗</a> · {i.status}</div>)}
+      <h3>Feedback for the next draft</h3>
+      {outcomes(state).map(c=><p key={c.segment}>{titles[c.segment]} · {c.joined} joined · {c.openedOnly} opened only · {c.optedOut} opted out · {c.pending} pending</p>)}
+      <button disabled={busy||!state.invites?.some(i=>i.status!=="Pending")} onClick={()=>run("learn")}>Suggest an experiment with {provider}</button>
+      {advice&&<p aria-live="polite">{advice}</p>}
+    </article>}
     <div className="decision"><div aria-live="polite">{warning||notice||(dirty?"Save edits before approval.":!eligible.length?"Add eligible suppliers to approve.":!state.version?"Generate or save the starter draft before approval.":"Preview both languages before approving.")}</div>
       <button className="secondary" disabled={busy||!!warning} onClick={()=>run("save")}>Save as draft</button>
       <button className="secondary" disabled={busy||dirty||state.status==="Rejected"} onClick={()=>run("reject")}>Reject</button>
