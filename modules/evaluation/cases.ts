@@ -46,7 +46,8 @@ export function cases(provider:Provider,rows:[string,Assessment][],audience:Memb
     const key=a.status+"-"+a.service;
     if(!selected.has(key))selected.set(key,a);
   }
-  for(const a of [...selected.values()].slice(0,4)){
+  const original=[...selected.values()].slice(0,4);
+  function analystJob(a:Assessment){
     const id=a.review?.registration??rows.find(([,v])=>v===a)![0];
     jobs.push({task:"Analyst",prompt:[id,a.identity??"Unknown identity",a.service,a.same?"Matching PIN":"PIN unconfirmed or differs",...a.flags].join(" · "),
       rubric:"Check the linked evidence. Does the suggestion address the most important unresolved risk?",async run(){
@@ -54,6 +55,7 @@ export function cases(provider:Provider,rows:[string,Assessment][],audience:Memb
         return {answer:r.suggestions?.[id]??"Invalid suggestion",usage:r.metering};
       }});
   }
+  original.forEach(analystJob);
   if(audience.length)jobs.push({task:"Campaign",prompt:"Prepare bilingual invitations and follow-ups for "+audience.filter(m=>m.segment==="install").length+" installer and "+audience.filter(m=>m.segment==="epc").length+" EPC seats.",
     rubric:"Check English and Telugu meaning, training versus handover kit, realistic benefits, distinct follow-ups, no pressure, ₹1,000 each and ₹50,000 overall. The app adds STOP and test wording.",async run(){
       const r=await generate(provider,audience,send);
@@ -62,7 +64,13 @@ export function cases(provider:Provider,rows:[string,Assessment][],audience:Memb
       catch(e){answer="Rejected draft · "+(e instanceof Error?e.message:"Invalid response")}
       return {answer,usage:r.usage};
     }});
+  // Keep the original case numbers and fill fresh batches with different evidence reviews.
+  for(const [,a] of rows){
+    if(jobs.length>=25)break;
+    if((a.review||a.live)&&!original.includes(a))analystJob(a);
+  }
   return jobs.map(({task,prompt,rubric,run},i)=>({
+    prompt,task,
     id:"v1-"+provider+"-"+i,
     async execute():Promise<EventRow>{
       const start=Date.now(),at=new Date().toISOString(),id="v1-"+provider+"-"+i;

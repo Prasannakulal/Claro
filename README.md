@@ -31,9 +31,9 @@ For a fresh checkout import the directory first. After confirming the sites perm
 - modules/analyst/evidence.ts compares legal names and looks for explicit installation wording. These signals alone never verify an installer.
 - scripts/check-sites.ts runs the checks and writes local storage. SQLite is for local debugging only. Hosted builds use the Supabase adapter. Open-web discovery remains limited.
 
-## Groq and Gemini planning
+## Groq with Gemini fallback
 
-Set GROQ_API_KEY and/or GEMINI_API_KEY in .env.local (see .env.example). Restart Next.js. Select Groq or Gemini and submit a goal such as “Find 10 solar installers in Hyderabad”. Each click uses one selected provider. There is no automatic cross-provider retry. Keep goals free of personal information.
+Set GROQ_API_KEY in .env.local and optionally GEMINI_API_KEY for backup. Restart Next.js. Submit a goal such as “Find 10 solar installers in Hyderabad”. Scout, Analyst, campaign generation, feedback and npm run check:ai use Groq first. Only missing or invalid credentials, network failures, timeouts, rate limits and provider outages trigger Gemini. An unsupported goal, validation failure or storage error ends the request without a second model call. Keep goals free of personal information.
 
 1. app/Goal.tsx submits a same-origin local POST to /api/scout.
 2. modules/ai/planner.ts sends the instruction, goal and tool schema, then validates one search_directory call. Provider-specific request and response formats stay here.
@@ -55,7 +55,7 @@ Open /analyst to inspect directory-to-website comparisons. Search by name or TSR
 - modules/analyst/store.ts combines the current PDF with optional private data/research.json (an array of Research objects defined in score.ts) and website checks. The local research snapshot contains 16 curated website comparisons. It must be provisioned separately in private storage for a hosted review. A clean checkout never invents comparison data.
 - modules/analyst/score.ts applies explicit weights. View the breakdown in the UI. A mismatched name or page prevents reuse of an outdated review. Resolve office discrepancies by checking the linked sources.
 - modules/analyst/advisor.ts asks Gemini or Groq to prioritize an allowed next check for up to 25 rows. Only row indices and structured signals reach the model. The advisor cannot change scores or approve contacts. Invalid batches are rejected. The endpoint logs usage and decisions in data/runs.jsonl.
-- Run npm test for rule and model contract tests. To exercise live planning, start Next.js, open /analyst, select a provider and click Suggest next checks. Verify reviewer authentication and durable storage before sharing the deployment.
+- Run npm test for rule and model contract tests. To exercise live planning, start Next.js, open /analyst and click Suggest next checks. Verify reviewer authentication and durable storage before sharing the deployment.
 
 ## Campaign review
 
@@ -85,7 +85,7 @@ Run npm test for the isolated flow, including duplicate submission, consent enfo
 
 ## Hand evaluation and model cost
 
-Use the same environment for the evaluator and the app. With the current private dataset, `npm run evaluate -- --preview` lists 15 cases per provider without calling either model. Run `npm run evaluate` to collect real answers. This uses the configured API keys and can incur charges. Each provider runs independently with a 6.5 second gap between cases. Gemini evaluation requests can take up to 90 seconds per attempt. Timeouts, transient connection failures and HTTP 429, 502, 503 and 504 get up to two retries with increasing delays. A timed-out attempt may still be billed even if usage is unavailable. A Retry-After longer than two minutes pauses that provider. Rerun to resume missing cases. Avoid running two copies together. Keep the catalog and models unchanged during a batch. The evaluator never saves a campaign or contacts anyone.
+Use the same environment for the evaluator and the app. With the current private dataset, `npm run evaluate -- --preview` shows pending cases without calling either model. Run `npm run evaluate` to collect real answers. This uses the configured API keys and can incur charges. A single queue prioritizes Groq and waits 6.5 seconds between cases. Gemini handles only availability failures after Groq retries. Each successful task and prompt pair is skipped on resume, regardless of provider. The evaluator stops at 25 saved outputs including historical answers. Prior model comparisons remain available for review. Fresh batches use additional supplier reviews to reach 25 distinct cases when evidence is available. Gemini evaluation requests can take up to 90 seconds per attempt. Timeouts, transient connection failures and HTTP 429, 502, 503 and 504 get up to two retries with increasing delays. A timed-out attempt may still be billed even if usage is unavailable. A Retry-After longer than two minutes pauses that provider. Rerun to resume missing cases. Avoid running two copies together. Keep the catalog and models unchanged during a batch. The evaluator never saves a campaign or contacts anyone.
 
 Scout evaluation records the model decision before application safeguards. The app checks for an explicit district mention before using a plan, so a guessed location remains visible for grading without triggering a search.
 

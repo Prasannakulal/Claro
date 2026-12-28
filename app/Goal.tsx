@@ -27,9 +27,6 @@ export default function Goal() {
       } catch {setError("Could not reach the Scout server.");}
       finally {setBusy(false);}
     }}>
-      <select name="provider" aria-label="AI provider" disabled={busy}>
-        <option value="groq">Groq</option><option value="gemini">Gemini</option>
-      </select>
       <input name="goal" required maxLength={500} aria-label="Search goal" disabled={busy}
         defaultValue="Find 10 solar installers in Hyderabad"/>
       <button disabled={busy}>{busy?"Planning…":"Run Scout"}</button>
@@ -47,6 +44,6 @@ export default function Goal() {
         {result.rows.length>0 && <a className="open" href={"/analyst?run="+result.runId}>Review this shortlist →</a>}
       </>}
     </div>
-    <small>Only your goal is sent to the selected provider. Results are unverified location matches.</small>
+    <small>Groq receives your goal. Gemini is used only if Groq is unavailable. Results are unverified location matches.</small>
   </div>;
 }

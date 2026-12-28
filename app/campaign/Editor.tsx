@@ -7,7 +7,6 @@ const labels={angle:"Campaign angle",reason:"Why this offer fits",english:"Invit
 export default function Editor({initial,eligible,switching}:{initial:State;eligible:Member[];switching:boolean}){
   const [state,setState]=useState(initial);
   const [draft,setDraft]=useState(initial.draft);
-  const [provider,setProvider]=useState("gemini");
   const [advice,setAdvice]=useState("");
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
@@ -23,11 +22,11 @@ export default function Editor({initial,eligible,switching}:{initial:State;eligi
     setBusy(true);setNotice("");
     try{
       const res=await fetch("/api/campaign",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,runId:state.runId,version:state.version,draft,provider})});
+        body:JSON.stringify({action,runId:state.runId,version:state.version,draft})});
       const data=await res.json();
       if(!res.ok)return setNotice(data.error);
       if(action==="learn"){
-        setAdvice(data.advice);setNotice(data.usage?"Estimated cost $"+data.usage.estimatedUSD.toFixed(6):"Suggestion ready");
+        setAdvice(data.advice);setNotice(data.model+" · "+(data.usage?"Estimated cost $"+data.usage.estimatedUSD.toFixed(6):"Suggestion ready"));
         return;
       }
       setAdvice("");
@@ -45,7 +44,6 @@ export default function Editor({initial,eligible,switching}:{initial:State;eligi
       <div><small>DRAFT SOURCE</small><h3>{state.source}</h3></div>
     </section>
     <div className="planner"><form onSubmit={e=>e.preventDefault()}>
-      <select aria-label="Model provider" value={provider} onChange={e=>setProvider(e.target.value)} disabled={busy}><option value="gemini">Gemini</option><option value="groq">Groq</option></select>
       <button disabled={busy||dirty} onClick={()=>run("generate")}>Generate new draft</button>
       <button className="secondary" onClick={()=>setPreview(!preview)}>{preview?"Edit copy":"Preview messages"}</button>
     </form>
@@ -70,7 +68,7 @@ export default function Editor({initial,eligible,switching}:{initial:State;eligi
       {state.invites?.map((i,n)=><div key={i.token}><a target="_blank" rel="noreferrer" href={"/join/"+i.token}>Tester {n+1} · {titles[i.segment]} ↗</a> · {i.status}</div>)}
       <h3>Feedback for the next draft</h3>
       {outcomes(state).map(c=><p key={c.segment}>{titles[c.segment]} · {c.joined} joined · {c.openedOnly} opened only · {c.optedOut} opted out · {c.pending} pending</p>)}
-      <button disabled={busy||!state.invites?.some(i=>i.status!=="Pending")} onClick={()=>run("learn")}>Suggest an experiment with {provider}</button>
+      <button disabled={busy||!state.invites?.some(i=>i.status!=="Pending")} onClick={()=>run("learn")}>Suggest an experiment</button>
       {advice&&<p aria-live="polite">{advice}</p>}
     </article>}
     <div className="decision"><div aria-live="polite">{warning||notice||(dirty?"Save edits before approval.":!eligible.length?"Add eligible suppliers to approve.":unsaved||!state.version?"Generate or save the starter draft before approval.":"Preview both languages before approving.")}</div>
