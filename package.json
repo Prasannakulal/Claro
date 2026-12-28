@@ -14,7 +14,8 @@
     "check": "tsc --noEmit",
     "sites": "node scripts/check-sites.ts",
     "check:ai": "node --env-file=.env.local scripts/check-ai.ts",
-    "seed": "node --env-file-if-exists=.env.local scripts/seed.ts"
+    "seed": "node --env-file-if-exists=.env.local scripts/seed.ts",
+    "check:hosted": "node --env-file=.env.hosted scripts/check-hosted.ts"
   },
   "dependencies": {
     "next": "16.4.6",
