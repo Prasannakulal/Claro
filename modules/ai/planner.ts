@@ -53,6 +53,10 @@ export async function plan(provider:Provider, goal:string, key:string, send = fe
   try {
     return {metering, query:validate(call?.function)};
   } catch {
-    return {metering, query:null};
+    let declined=false;
+    if(call?.function?.name===tool.name){
+      try{declined=JSON.parse(call.function.arguments)?.district==="unsupported"}catch{}
+    }
+    return {metering, query:null,declined};
   }
 }

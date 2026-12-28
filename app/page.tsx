@@ -12,7 +12,7 @@ export default async function Home({searchParams}: {searchParams: Promise<{q?:st
   const rows = result.candidates.filter(c =>
     [c.name,c.registration,c.locationHint].join(" ").toLowerCase().includes(q.toLowerCase()));
   return <>
-    <header><strong><b>☀</b> Engineer Network</strong><Signout/></header>
+    <header><strong><b>☀</b> Engineer Network</strong><a href="/evaluation">AI review &amp; cost</a><Signout/></header>
     <main>
       <small>01 &nbsp; / &nbsp; SCOUT</small>
       <h1>Supplier discovery</h1>

@@ -53,3 +53,22 @@ export async function searchEvent(id:string){
     if(event.step==="search_directory" && event.runId===id)return event;
   }
 }
+
+export async function readEvents():Promise<import("../evaluation/report.ts").EventRow[]>{
+  if(!remote()){
+    const raw=await readFile("data/runs.jsonl","utf8").catch(e=>{
+      if(e.code==="ENOENT")return "";
+      throw e;
+    });
+    return raw.split("\n").filter(Boolean).map(line=>JSON.parse(line));
+  }
+  const events=[];
+  for(let offset=0;;){
+    const rows=await rest("claro_events?select=payload&order=recorded_at.asc,id.asc&limit=500&offset="+offset);
+    if(!rows.length)break;
+    for(const row of rows)events.push(row.payload);
+    offset+=rows.length;
+    if(rows.length<500)break;
+  }
+  return events;
+}

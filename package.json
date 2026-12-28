@@ -13,6 +13,7 @@
     "scout": "node scripts/scout.ts",
     "check": "tsc --noEmit",
     "sites": "node scripts/check-sites.ts",
+    "evaluate": "node --env-file-if-exists=.env.local scripts/evaluate.ts",
     "check:ai": "node --env-file=.env.local scripts/check-ai.ts",
     "seed": "node --env-file-if-exists=.env.local scripts/seed.ts",
     "check:hosted": "node --env-file=.env.hosted scripts/check-hosted.ts"

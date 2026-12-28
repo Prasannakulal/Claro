@@ -17,3 +17,6 @@ header a{color:white}.open{font-weight:600}.evidence{padding:22px;margin:16px 0}
 .decision{position:sticky;bottom:0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:white;border:1px solid #dae1d9;border-radius:12px;padding:16px}.decision div{flex:1 1 240px}
 button.secondary{background:white;color:#125543}button:disabled{opacity:.45;cursor:default}
 .join{max-width:540px}.signup{display:grid;grid-template-columns:minmax(0,1fr);background:white;border:1px solid #dae1d9;border-radius:16px;padding:20px}.signup select{display:block;width:100%;padding:12px;border:1px solid #c9d5cb;border-radius:8px;font:inherit;background:white}
+.sample{background:white;border:1px solid #dae1d9;padding:18px;border-radius:12px;margin:10px 0}
+.sample summary{font-weight:600;overflow-wrap:anywhere}.sample pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7f4;padding:16px;font:inherit}
+.mark input[type=radio]{width:auto;accent-color:#12634f}.mark input[name=note]{flex:1 1 250px;min-width:0}

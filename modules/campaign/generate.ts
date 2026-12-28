@@ -21,7 +21,7 @@ export async function generate(provider:Provider,audience:Member[],send=fetch) {
   const input=data.usage?.prompt_tokens,output=data.usage?.completion_tokens;
   const usage=Number.isSafeInteger(input)&&Number.isSafeInteger(output)?{input,output,estimatedUSD:(model.input*input+model.output*output)/1e6}:null;
   let draft=null;
-  if(calls?.length===1&&calls[0].function.name===tool.name){
+  if(calls?.length===1&&calls[0]?.function?.name===tool.name){
     try{draft=JSON.parse(calls[0].function.arguments)}catch{}
   }
   return {draft,usage,source:model.id};
