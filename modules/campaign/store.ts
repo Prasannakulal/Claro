@@ -1,3 +1,4 @@
+import {remote,snapshot,put,readData} from "../platform/db.ts";
 import {invitations,record} from "../onboarding/testers.ts";
 import {mkdir,readFile,writeFile,rename,unlink} from "node:fs/promises";
 import {review,latestChecks} from "../scout/review.ts";
@@ -17,7 +18,7 @@ export async function eligible(){
 }
 
 export async function loadCampaign(audience:Member[],folder="data"):Promise<State>{
-  try{return JSON.parse(await readFile(folder+"/campaign.json","utf8"))}
+  try{return JSON.parse(folder==="data"&&remote()?await readData("campaign"):await readFile(folder+"/campaign.json","utf8"))}
   catch(error){
     if((error as NodeJS.ErrnoException).code!=="ENOENT")throw error;
     return {version:0,status:"Draft",draft:starter,source:"Starter template",updated:"",audience};
@@ -41,6 +42,12 @@ export async function respond(token:string,event:string,district:string,skill:st
 }
 
 async function change(folder:string,update:(state:State)=>State){
+  if(folder==="data"&&remote()){
+    const previous=await snapshot<State>("campaign");
+    const state=update(previous?.payload??{version:0,status:"Draft",draft:starter,source:"Starter template",updated:"",audience:[]});
+    await put("campaign",state,previous?.revision??0);
+    return state;
+  }
   await mkdir(folder,{recursive:true});
   const lock=folder+"/campaign.lock";
   await writeFile(lock,"",{flag:"wx"});

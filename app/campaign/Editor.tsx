@@ -64,7 +64,7 @@ export default function Editor({initial,eligible}:{initial:State;eligible:Member
     })}</div>
     {state.status==="Approved"&&!dirty&&<article className="evidence">
       <h3>Tester invitations</h3>
-      <p>Use one link per consenting tester on this device. Reload to see recorded responses. A new draft or rejection deactivates these links and clears the current responses.</p>
+      <p>Use one link per consenting tester. Localhost links work only on this device. Reload to see recorded responses. A new draft or rejection deactivates these links and clears the current responses.</p>
       {state.invites?.map((i,n)=><div key={i.token}><a target="_blank" rel="noreferrer" href={"/join/"+i.token}>Tester {n+1} · {titles[i.segment]} ↗</a> · {i.status}</div>)}
       <h3>Feedback for the next draft</h3>
       {outcomes(state).map(c=><p key={c.segment}>{titles[c.segment]} · {c.joined} joined · {c.openedOnly} opened only · {c.optedOut} opted out · {c.pending} pending</p>)}

@@ -1,7 +1,7 @@
 # Claro Engineer Network
 
 Local Scout prototype. Use Node 24 (`nvm use`), then `npm ci` on a fresh checkout.
-Run `npm run dev` and open http://127.0.0.1:3000. Keep the preview local until authentication is implemented.
+Run `npm run dev` and open http://127.0.0.1:3000. Local development uses a loopback-only preview. Keep it off public networks.
 
 ## Debug the Scout
 
@@ -29,7 +29,7 @@ For a fresh checkout import the directory first. After confirming the sites perm
 
 - modules/scout/website.ts extracts text using parse5 without executing JavaScript.
 - modules/analyst/evidence.ts compares legal names and looks for explicit installation wording. These signals alone never verify an installer.
-- scripts/check-sites.ts runs the checks and writes local storage. SQLite is for local debugging only. Hosted storage, AI scoring and open-web discovery remain open.
+- scripts/check-sites.ts runs the checks and writes local storage. SQLite is for local debugging only. Hosted builds use the Supabase adapter. Open-web discovery remains limited.
 
 ## Groq and Gemini planning
 
@@ -40,7 +40,7 @@ Set GROQ_API_KEY and/or GEMINI_API_KEY in .env.local (see .env.example). Restart
 3. modules/ai/scout.ts filters by exact location clue, giving earlier positions to name and service mentions. It never promotes a record to verified. Check the parsed district and count against the goal.
 4. data/runs.jsonl records local runs without raw goals or keys. Dollar estimates apply standard text rates to reported input and output tokens. Caching, free allowances and actual billing may differ. Check provider invoices before reporting cost.
 
-The default search uses imported records. Select the refresh checkbox for a fresh source check. The API is restricted to localhost during development and needs authenticated access before deployment. Run npm test for offline provider contract checks.
+The default search uses imported records. Select the refresh checkbox for a fresh source check. Production requires a configured HTTPS origin and verified reviewer account. Run npm test for offline provider contract checks.
 
 ## Optional source refresh
 
@@ -55,18 +55,28 @@ Open /analyst to inspect directory-to-website comparisons. Search by name or TSR
 - modules/analyst/store.ts combines the current PDF with optional private data/research.json (an array of Research objects defined in score.ts) and website checks. The local research snapshot contains 16 curated website comparisons. It must be provisioned separately in private storage for a hosted review. A clean checkout never invents comparison data.
 - modules/analyst/score.ts applies explicit weights. View the breakdown in the UI. A mismatched name or page prevents reuse of an outdated review. Resolve office discrepancies by checking the linked sources.
 - modules/analyst/advisor.ts asks Gemini or Groq to prioritize an allowed next check for up to 25 rows. Only row indices and structured signals reach the model. The advisor cannot change scores or approve contacts. Invalid batches are rejected. The endpoint logs usage and decisions in data/runs.jsonl.
-- Run npm test for rule and model contract tests. To exercise live planning, start Next.js, open /analyst, select a provider and click Suggest next checks. Keep the site local until authentication and durable storage are configured.
+- Run npm test for rule and model contract tests. To exercise live planning, start Next.js, open /analyst, select a provider and click Suggest next checks. Verify reviewer authentication and durable storage before sharing the deployment.
 
 ## Campaign review
 
 Open /campaign from Analyst. The audience consists of strong evidence matches across the local catalog, one proposed seat per registration. Installation evidence places a candidate in the training group, while solar EPC evidence places it in the handover group. The illustrated ₹500 and ₹800 benefits are suggestions. Only aggregate counts go to Gemini or Groq.
 
-Generate a draft or save the starter. Edit the amounts and wording, preview both languages, then approve or reject. Review all claims manually. No messaging integration is active. modules/campaign/rules.ts validates one active campaign across both segments and generates the test disclaimer, amount and opt-out text. New drafts supersede approval. The store uses local file locking and a revision check for stale edits. Local preview has no authenticated reviewer identity and must stay private.
+Generate a draft or save the starter. Edit the amounts and wording, preview both languages, then approve or reject. Review all claims manually. No messaging integration is active. modules/campaign/rules.ts validates one active campaign across both segments and generates the test disclaimer, amount and opt-out text. New drafts supersede approval. Local storage uses file locking. Hosted writes use database revision checks. Local preview has no authenticated reviewer identity and must stay private.
 
 ## Tester walkthrough and learning loop
 
-Approve a saved campaign in preview mode. This creates up to five unguessable tester links, one per proposed seat. They are local, single-campaign demonstrations. Do not contact listed businesses. Share only with yourself and consenting testers after private hosting is available. Each link accepts one final signup or opt-out. The opened response is explicit. Pending links are unknown and never counted as ignored.
+Approve a saved campaign in preview mode. This creates up to five unguessable tester links, one per proposed seat. They are single-campaign demonstrations. Do not contact listed businesses. Share only with yourself and consenting testers after private hosting is available. Each link accepts one final signup or opt-out. The opened response is explicit. Pending links are unknown and never counted as ignored.
 
 On the test page, select a district and skill, consent and join. The district leaderboard shows generated aliases and 10 demo points for signup. No personal contact details are required. Return to /campaign and reload, then request a suggested experiment. Only aggregate outcomes go to the selected model. Review the recommendation manually before editing. A rejection or replacement invalidates all previous links and clears their individual responses. Aggregate AI runs are stored in data/runs.jsonl. Keep the private test data local and remove it 30 days after review.
 
 Run npm test for the isolated flow, including duplicate submission, consent enforcement, revocation, budget boundaries and model stubs. Model stubs are not live evaluation results.
+
+
+## Hosted configuration
+
+1. In a dedicated Supabase project enable the Data API and RLS, disable automatic grants and run supabase/migrations/001_claro.sql in the SQL Editor. The two tables allow only server-side service access. Do not expose the secret key in the frontend.
+2. Create a confirmed reviewer account in Authentication → Users. Disable public signup. Set REVIEWER_IDS to the comma-separated Supabase user UUIDs allowed to review the app.
+3. Set the variables in .env.example as private hosting environment variables. APP_ORIGIN is the exact HTTPS URL without a trailing slash. SUPABASE_URL is the project URL. Use the publishable and secret keys from the same project. Keep the local preview file limited to AI credentials.
+4. Run npm run seed to verify private inputs locally. To import into the intended project, supply SUPABASE_URL and SUPABASE_SECRET_KEY in a separate ignored .env.hosted file and run node --env-file=.env.hosted scripts/seed.ts --apply. Only missing directory, research and checks datasets are created. The script never copies the PDF, campaign, tokens or logs.
+5. Use Node 24 to build. Check that signed-out visits to /, /analyst and /campaign redirect to /login. Verify a reviewer can sign in and sign out. Tester links are restricted by invitation token and require active approval. Revoke by rejecting the campaign.
+6. Delete project data and event logs 30 days after the review. The JSON document table and audit trail are for the assessment dataset. Move to indexed per-supplier records before scaling.

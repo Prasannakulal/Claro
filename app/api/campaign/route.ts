@@ -1,20 +1,20 @@
+import {authorize} from "../../../modules/platform/access";
 import {learn} from "../../../modules/campaign/learn";
-import {appendFile,mkdir} from "node:fs/promises";
+import {audit} from "../../../modules/platform/db";
 import {eligible,commit,loadCampaign} from "../../../modules/campaign/store";
 import {generate} from "../../../modules/campaign/generate";
 import {budget} from "../../../modules/campaign/rules";
 
 export async function POST(req:Request){
-  const origin=req.headers.get("origin");
-  if(!origin||!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)||new URL(origin).host!==req.headers.get("host")||
-    !req.headers.get("content-type")?.startsWith("application/json"))return Response.json({error:"Local only"},{status:403});
+  const actor=await authorize(req);
+  if(!actor)return Response.json({error:"Sign in again to continue."},{status:403});
   const {version,action,draft,provider}=await req.json().catch(()=>null)??{};
   if(!Number.isSafeInteger(version)||!["learn","generate","save","reject","approve"].includes(action)||
      (provider!=="gemini"&&provider!=="groq"))return Response.json({error:"Invalid request"},{status:400});
   const start=Date.now();
-  await mkdir("data",{recursive:true});
+
   async function log(details:object){
-    await appendFile("data/runs.jsonl",JSON.stringify({step:"campaign",at:new Date().toISOString(),action,version,elapsedMs:Date.now()-start,...details})+"\n",{mode:0o600});
+    await audit({actor,step:"campaign",at:new Date().toISOString(),action,version,elapsedMs:Date.now()-start,...details});
   }
   try{
     if(action==="learn"){

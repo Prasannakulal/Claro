@@ -1,16 +1,15 @@
+import {authorize} from "../../../modules/platform/access";
 import {assessments} from "../../../modules/analyst/store";
 import {refresh} from "../../../modules/scout/refresh";
-import { appendFile,mkdir } from "node:fs/promises";
+import {audit} from "../../../modules/platform/db";
 import { models,plan,keyIssue } from "../../../modules/ai/planner";
 import { searchDirectory } from "../../../modules/ai/scout";
 import { review,latestChecks } from "../../../modules/scout/review";
 
 let busy = false;
 export async function POST(req:Request) {
-  const origin = req.headers.get("origin");
-  if (!origin || !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
-      || new URL(origin).host !== req.headers.get("host") || !req.headers.get("content-type")?.startsWith("application/json"))
-    return Response.json({error:"Local preview only"},{status:403});
+  const actor=await authorize(req);
+  if(!actor)return Response.json({error:"Sign in again to continue."},{status:403});
   const {provider,goal,live} = await req.json().catch(()=>null) ?? {};
   if ((provider!=="groq" && provider!=="gemini") || typeof goal!=="string" || !goal.trim() || goal.length>500)
     return Response.json({error:"Choose a provider and enter a goal up to 500 characters."},{status:400});
@@ -24,11 +23,11 @@ export async function POST(req:Request) {
   const start = Date.now();
   const runId = crypto.randomUUID();
   async function log(step:string,details:object) {
-    await appendFile("data/runs.jsonl",JSON.stringify({runId,at:new Date().toISOString(),
-      model:model.id,elapsedMs:Date.now()-start,step,...details})+"\n",{mode:0o600});
+    await audit({actor,runId,at:new Date().toISOString(),
+      model:model.id,elapsedMs:Date.now()-start,step,...details});
   }
   try {
-    await mkdir("data",{recursive:true});
+
     await log("start",{});
     const {query,metering} = await plan(provider,goal,key);
     await log("plan",{query,metering});

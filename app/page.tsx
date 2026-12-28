@@ -1,15 +1,18 @@
+import {requireReviewer} from "../modules/platform/access";
+import Signout from "../app/Signout";
 import Goal from "./Goal";
 import { review, latestChecks } from "../modules/scout/review";
 import { directory } from "../modules/scout/tgredco";
 
 export const dynamic = "force-dynamic";
 export default async function Home({searchParams}: {searchParams: Promise<{q?:string}>}) {
+  await requireReviewer();
   const [result, checks] = await Promise.all([review(), latestChecks()]);
   const q = String((await searchParams).q || "").trim();
   const rows = result.candidates.filter(c =>
     [c.name,c.registration,c.locationHint].join(" ").toLowerCase().includes(q.toLowerCase()));
   return <>
-    <header><strong><b>☀</b> Engineer Network</strong><small>LOCAL PREVIEW</small></header>
+    <header><strong><b>☀</b> Engineer Network</strong><Signout/></header>
     <main>
       <small>01 &nbsp; / &nbsp; SCOUT</small>
       <h1>Supplier discovery</h1>

@@ -1,13 +1,13 @@
-import {appendFile,mkdir} from "node:fs/promises";
+import {authorize} from "../../../modules/platform/access";
+import {audit} from "../../../modules/platform/db";
 import {review,latestChecks} from "../../../modules/scout/review";
 import {assessments} from "../../../modules/analyst/store";
 import {advise} from "../../../modules/analyst/advisor";
 import {models,keyIssue,type Provider} from "../../../modules/ai/planner";
 
 export async function POST(req:Request){
-  const origin=req.headers.get("origin");
-  if(!origin||!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)||new URL(origin).host!==req.headers.get("host")||
-    !req.headers.get("content-type")?.startsWith("application/json")) return Response.json({error:"Local only"},{status:403});
+  const actor=await authorize(req);
+  if(!actor)return Response.json({error:"Sign in again to continue."},{status:403});
   const {ids,provider}=await req.json().catch(()=>null)??{};
   if(!Array.isArray(ids)||!ids.length||ids.length>25||new Set(ids).size!==ids.length||
     (provider!=="gemini"&&provider!=="groq")) return Response.json({error:"Invalid selection"},{status:400});
@@ -18,10 +18,10 @@ export async function POST(req:Request){
   const ratings=await assessments((await review()).candidates,await latestChecks());
   const rows=[...ratings].filter(([id,r])=>ids.includes(id)&&(r.review||r.live));
   if(rows.length!==ids.length)return Response.json({error:"Evidence changed. Refresh the page."},{status:409});
-  await mkdir("data",{recursive:true});
+
   const start=Date.now();
   async function log(details:object){
-    await appendFile("data/runs.jsonl",JSON.stringify({step:"analyst",at:new Date().toISOString(),model:model.id,ids,elapsedMs:Date.now()-start,...details})+"\n",{mode:0o600});
+    await audit({actor,step:"analyst",at:new Date().toISOString(),model:model.id,ids,elapsedMs:Date.now()-start,...details});
   }
   try{
     const result=await advise(provider,key,rows);

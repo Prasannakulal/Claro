@@ -13,7 +13,8 @@
     "scout": "node scripts/scout.ts",
     "check": "tsc --noEmit",
     "sites": "node scripts/check-sites.ts",
-    "check:ai": "node --env-file=.env.local scripts/check-ai.ts"
+    "check:ai": "node --env-file=.env.local scripts/check-ai.ts",
+    "seed": "node --env-file-if-exists=.env.local scripts/seed.ts"
   },
   "dependencies": {
     "next": "16.4.6",

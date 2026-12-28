@@ -1,3 +1,5 @@
+import {requireReviewer} from "../../modules/platform/access";
+import Signout from "../../app/Signout";
 import {review, latestChecks} from "../../modules/scout/review";
 import {assessments} from "../../modules/analyst/store";
 import Advice from "./Advice";
@@ -5,6 +7,7 @@ import Advice from "./Advice";
 export const dynamic="force-dynamic";
 
 export default async function Analyst({searchParams}:{searchParams:Promise<{q?:string}>}) {
+  await requireReviewer();
   const q=String((await searchParams).q||"").trim().toLowerCase();
   const [directory,checks]=await Promise.all([review(),latestChecks()]);
   const ratings=await assessments(directory.candidates,checks);
@@ -12,7 +15,7 @@ export default async function Analyst({searchParams}:{searchParams:Promise<{q?:s
   const reviewed=all.filter(({a})=>a.review||a.live);
   const rows=(q?all.filter(({c})=>(c.name+" "+c.registration).toLowerCase().includes(q)):reviewed)
     .sort((x,y)=>y.a.total-x.a.total);
-  return <><header><strong>Engineer Network</strong><a href="/">← Scout</a></header><main>
+  return <><header><strong>Engineer Network</strong><a href="/">← Scout</a><Signout/></header><main>
     <small>02 &nbsp; / &nbsp; ANALYST</small><h1>Supplier evidence</h1><a className="open" href="/campaign">03 &nbsp; Review campaign →</a>
     <p>Scores measure evidence for identity, location and solar services. Work quality and availability remain unverified.</p>
     <section>{[["Cross-checked",reviewed.length],["Strong evidence",reviewed.filter(x=>x.a.status==="Strong evidence").length],

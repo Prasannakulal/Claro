@@ -1,8 +1,8 @@
+import {authorize} from "../../../modules/platform/access";
 import {respond} from "../../../modules/campaign/store";
 export async function POST(req:Request){
-  const origin=req.headers.get("origin");
-  if(!origin||!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)||new URL(origin).host!==req.headers.get("host")||
-    !req.headers.get("content-type")?.startsWith("application/json"))return new Response(null,{status:403});
+  const actor=await authorize(req,true);
+  if(!actor)return Response.json({error:"Sign in again to continue."},{status:403});
   const {token,event,district,skill,consent}=await req.json().catch(()=>null)??{};
   try{
     await respond(token,event,district,skill,consent);

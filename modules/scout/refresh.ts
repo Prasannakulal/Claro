@@ -1,3 +1,4 @@
+import {remote,snapshot,put} from "../platform/db.ts";
 import { mkdir,rename,writeFile } from "node:fs/promises";
 import {join} from "node:path";
 import {parseDirectory,directory} from "./tgredco.ts";
@@ -12,6 +13,11 @@ async function loadPDF(){
   return readPages(bytes);
 }
 async function save(folder:string,file:string,value:unknown) {
+  if(folder==="data" && remote()){
+    const name=file==="checks.json"?"checks":"results";
+    const prior=await snapshot(name);
+    return put(name,value,prior?.revision??0);
+  }
   await mkdir(folder,{recursive:true});
   const tmp = join(folder,crypto.randomUUID()+".tmp");
   await writeFile(tmp,JSON.stringify(value),{mode:0o600});
