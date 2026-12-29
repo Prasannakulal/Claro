@@ -4,7 +4,7 @@ import {useState} from "react";
 import {sameDraft,sameAudience,segments,titles,fields,message,budget,type Member,type State,type Segment,type Offer} from "../../modules/campaign/rules";
 
 const labels={angle:"Campaign angle",reason:"Why this offer fits",english:"Invitation",followUp:"Follow-up",telugu:"Invitation · Telugu",followUpTe:"Follow-up · Telugu"};
-export default function Editor({initial,eligible,switching}:{initial:State;eligible:Member[];switching:boolean}){
+export default function Editor({initial,eligible,switching,aiEnabled}:{aiEnabled:boolean;initial:State;eligible:Member[];switching:boolean}){
   const [state,setState]=useState(initial);
   const [draft,setDraft]=useState(initial.draft);
   const [advice,setAdvice]=useState("");
@@ -24,7 +24,7 @@ export default function Editor({initial,eligible,switching}:{initial:State;eligi
       const res=await fetch("/api/campaign",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action,runId:state.runId,version:state.version,draft})});
       const data=await res.json();
-      if(!res.ok)return setNotice(data.error);
+      if(!res.ok)return setNotice(data.error||"Unable to save this change. Reload to check the current campaign.");
       if(action==="learn"){
         setAdvice(data.advice);setNotice(data.model+" · "+(data.usage?"Estimated cost $"+data.usage.estimatedUSD.toFixed(6):"Suggestion ready"));
         return;
@@ -44,7 +44,7 @@ export default function Editor({initial,eligible,switching}:{initial:State;eligi
       <div><small>Draft source</small><h3>{state.source}</h3></div>
     </section>
     <div className="planner"><form onSubmit={e=>e.preventDefault()}>
-      <button disabled={busy||dirty} onClick={()=>run("generate")}>Generate draft</button>
+      {aiEnabled?<button disabled={busy||dirty} onClick={()=>run("generate")}>Generate draft</button>:<small>AI generation is off. You can edit and save the template.</small>}
       <button className="secondary" onClick={()=>setPreview(!preview)}>{preview?"Edit copy":"Preview messages"}</button>
     </form>
     <small>Saving a new draft replaces the current campaign and requires approval.</small></div>
@@ -68,10 +68,10 @@ export default function Editor({initial,eligible,switching}:{initial:State;eligi
       {state.invites?.map((i,n)=><div key={i.token}><a target="_blank" rel="noreferrer" href={"/join/"+i.token}>Tester {n+1} · {titles[i.segment]} ↗</a> · {i.status}</div>)}
       <h3>Feedback for the next draft</h3>
       {outcomes(state).map(c=><p key={c.segment}>{titles[c.segment]} · {c.joined} joined · {c.openedOnly} opened only · {c.optedOut} opted out · {c.pending} pending</p>)}
-      <button disabled={busy||!state.invites?.some(i=>i.status!=="Pending")} onClick={()=>run("learn")}>Suggest an experiment</button>
+      {aiEnabled&&<button disabled={busy||!state.invites?.some(i=>i.status!=="Pending")} onClick={()=>run("learn")}>Suggest an experiment</button>}
       {advice&&<p aria-live="polite">{advice}</p>}
     </article>}
-    <div className="decision"><div aria-live="polite">{warning||notice||(dirty?"Save edits before approval.":!eligible.length?"Add eligible suppliers to approve.":unsaved||!state.version?"Generate or save the starter draft before approval.":"Preview both languages before approving.")}</div>
+    <div className="decision"><div aria-live="polite">{warning||notice||(dirty?"Save edits before approval.":!eligible.length?"Add eligible suppliers to approve.":unsaved||!state.version?"Save a draft before approval.":"Preview both languages before approving.")}</div>
       <button className="secondary" disabled={busy||!!warning} onClick={()=>run("save")}>Save as draft</button>
       <button className="secondary" disabled={busy||!state.version||unsaved||dirty||state.status==="Rejected"} onClick={()=>run("reject")}>Reject</button>
       <button disabled={busy||unsaved||!state.version||!preview||dirty||!!warning||!eligible.length||state.status!=="Draft"} onClick={()=>run("approve")}>{busy?"Working…":"Approve campaign"}</button>

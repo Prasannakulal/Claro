@@ -1,3 +1,4 @@
+import {configured} from "../modules/scout/recovery";
 import {requireReviewer} from "../modules/platform/access";
 import Header from "./Header";
 import Goal from "./Goal";
@@ -16,7 +17,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
   }).sort((a,b)=>b.score-a.score);
   return <><Header active="Scout"/><main>
 
-    <Goal/>
+    <Goal aiEnabled={configured()}/>
     <Directory rows={rows} initial={String((await searchParams).q??"")}/>
     <details className="footnote"><summary>Directory source and import details</summary>
       <p><a href={directory} target="_blank" rel="noreferrer">{result.label} ↗</a> · {result.duplicates} duplicates merged · {result.issues.length} import issues</p>

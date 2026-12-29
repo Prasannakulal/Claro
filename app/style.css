@@ -243,3 +243,10 @@ section h3 em{font-style:normal;font-size:16px;color:var(--muted);font-weight:40
   .queue .toolbar{justify-content:flex-start}
   .queue select{margin-left:auto}
 }
+.search-options,.search-error{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding:14px 5px 0}
+.search-options .toggle{margin:0}
+.search-error{padding:14px 16px;border-radius:15px;background:var(--rose);font-weight:500}
+.results [role=status]{margin:0}
+@media(max-width:550px){.ask button:disabled svg{animation:pulse 1s ease-in-out infinite alternate}}
+@keyframes pulse{to{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.ask button:disabled svg{animation:none}}

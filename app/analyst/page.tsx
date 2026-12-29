@@ -1,3 +1,4 @@
+import {configured} from "../../modules/scout/recovery";
 import {requireReviewer} from "../../modules/platform/access";
 import Header from "../Header";
 import {Badge,Icon} from "../UI";
@@ -31,7 +32,7 @@ export default async function Analyst({searchParams}:{searchParams:Promise<{q?:s
     <details className="footnote"><summary>How scores work</summary><p>Scores do not verify work quality or availability. Registration earns 20 points. A company name match earns 25 or a brand match earns 10. Matching postal codes earn 20. Installation descriptions earn 35, solar EPC earns 25 and keyword matches alone earn 10. Flags cap the score at 49. Conflicting registrations score zero. Strong evidence requires 85 points and matching postal codes.</p></details>
     <form className="lookup">{scope&&<input type="hidden" name="run" value={scope.runId}/>}<input name="q" defaultValue={q} aria-label="Search all suppliers" placeholder="Search all names or IDs"/><button>Search</button>{q&&<a href={"/analyst"+suffix}>Show all</a>}</form>
     {!rows.length && <p>No matching reviews. Search a registration or run a website check in Scout.</p>}
-    {reviewed.length>0 && rows.some(x=>x.a.review||x.a.live) && <Advice run={scope?.runId} ids={rows.filter(x=>x.a.review||x.a.live).slice(0,25).map(x=>x.c.registration)}/>}
+    {reviewed.length>0 && rows.some(x=>x.a.review||x.a.live) && (configured()?<Advice run={scope?.runId} ids={rows.filter(x=>x.a.review||x.a.live).slice(0,25).map(x=>x.c.registration)}/>:<p>AI suggestions are off. Open a supplier to review the score and sources.</p>)}
     {rows.map(({c,a})=><details className="evidence" open={rows.length===1} key={c.registration}>
       <summary className="heading"><div><small>{c.registration} · {c.locationHint}</small><h3>{c.name}</h3></div>
       <div className="line"><strong>{a.total}/100</strong> <Badge label={a.status}/><Icon name="Next"/></div></summary>

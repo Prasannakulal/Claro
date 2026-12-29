@@ -17,6 +17,7 @@ export async function primaryFirst<T>(call:(provider:Provider,key:string)=>Promi
   onFallback:(reason:string)=>Promise<void>,env:Record<string,string|undefined>=process.env){
   const key=env.GROQ_API_KEY?.trim()??"";
   let reason=keyIssue("groq",key)?"Groq key missing or invalid":"";
+  let original:unknown;
   if(!reason){
     try{
       const result=await call("groq",key);
@@ -25,10 +26,11 @@ export async function primaryFirst<T>(call:(provider:Provider,key:string)=>Promi
       const failure=outage(error);
       if(!failure)throw error;
       reason=failure;
+      original=error;
     }
   }
   const backup=env.GEMINI_API_KEY?.trim()??"";
-  if(keyIssue("gemini",backup))throw Error("Groq unavailable and Gemini fallback is not configured.");
+  if(keyIssue("gemini",backup))throw original??Error("Groq unavailable and Gemini fallback is not configured.");
   await onFallback(reason);
   const result=await call("gemini",backup);
   return {result,model:models.gemini.id,provider:"gemini" as const};

@@ -1,3 +1,4 @@
+import {configured} from "../../modules/scout/recovery";
 import {requireReviewer} from "../../modules/platform/access";
 import Header from "../Header";
 import {eligible,loadCampaign} from "../../modules/campaign/store";
@@ -20,6 +21,6 @@ export default async function Campaign({searchParams}:{searchParams:Promise<{run
       <p>Only strong matches qualify. Approval creates tester links and sends no messages.</p>
       {scope&&<p>{scope.query.district} · {audience.length} eligible out of {scope.ids.length} shortlisted.</p>}
       {scope&&!audience.length&&switching?<p>No strong matches in this search. <a href="/">Return to Scout</a></p>:
-        <Editor key={run} initial={state} eligible={audience} switching={switching}/>}
+        <Editor aiEnabled={configured()} key={run} initial={state} eligible={audience} switching={switching}/>}
     </main></>;
 }
