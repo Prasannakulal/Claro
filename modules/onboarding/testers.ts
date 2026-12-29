@@ -2,7 +2,7 @@ import {budget,type State,type Segment} from "../campaign/rules.ts";
 
 export const districts=["Hyderabad","Medchal–Malkajgiri"] as const;
 export const skills=["Installation","Maintenance","Project coordination"] as const;
-export type Invite={token:string;segment:Segment;status:"Pending"|"Opened"|"Ignored"|"Joined";at?:string;
+export type Invite={token:string;segment:Segment;memberId?:string;status:"Pending"|"Opened"|"Ignored"|"Joined";at?:string;
   signup?:{district:typeof districts[number];skill:typeof skills[number];consentAt:string}};
 export function invitations(state:State):Invite[]{
   if(state.status!=="Approved")return [];
@@ -10,7 +10,7 @@ export function invitations(state:State):Invite[]{
   const seats=state.audience.slice(0,5);
   const other=state.audience.find(m=>m.segment!==seats[0]?.segment);
   if(other&&!seats.includes(other))seats[seats.length-1]=other;
-  return seats.map(m=>({token:crypto.randomUUID(),segment:m.segment,status:"Pending"}));
+  return seats.map(m=>({token:crypto.randomUUID(),segment:m.segment,memberId:m.id,status:"Pending"}));
 }
 export function findInvite(state:State,token:string){
   if(state.status!=="Approved"||!token)return undefined;

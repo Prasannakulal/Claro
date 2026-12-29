@@ -42,4 +42,5 @@ test("approval, consent, unique test seats, opt-out and revocation",async t=>{
   const rejected=await commit(2,"reject",starter,group,undefined,dir);
   assert.equal(findInvite(rejected,token),undefined);
   await assert.rejects(joinSeat(true),/Inactive/);
+  assert.deepEqual(rejected.suppressed,["0","1"]);
 });
