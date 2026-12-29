@@ -16,9 +16,12 @@ export function Icon({name,size=17}:{name:keyof typeof shapes;size?:number}){
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={shapes[name]}/></svg>;
 }
 export function Brand(){
-  return <div className="brand"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
-    {Array.from({length:16},(_,i)=><path key={i} transform={"rotate("+i*22.5+" 18 18)"} d="M18 2v7" stroke="var(--red)" strokeWidth="3.1" strokeLinecap="round"/>)}
-  </svg>Claro</div>
+  return <div className="brand">
+    <svg viewBox="0 0 34 32" width="31" height="30" aria-hidden="true" fill="var(--red)">
+      <path d="M1 26 12 5h6L7 26zm9 0L21 5h6L16 26zm9 0 8-15 5 15z"/>
+    </svg>
+    Engineer Network
+  </div>
 }
 export function Badge({label}:{label:string}){
   return <span className={"badge "+(["Strong evidence","Approved","Correct"].includes(label)?"good":["Needs review","Incorrect","Conflict","Rejected"].includes(label)?"warn":"")}>{label}</span>

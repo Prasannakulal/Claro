@@ -15,7 +15,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
     return {...c,status:c.conflict?"Conflict":a.live||a.review?a.status:"Unchecked",score:a.total};
   }).sort((a,b)=>b.score-a.score);
   return <><Header active="Scout"/><main>
-    <h1>Supplier discovery</h1>
+
     <Goal/>
     <Directory rows={rows} initial={String((await searchParams).q??"")}/>
     <details className="footnote"><summary>Directory source and import details</summary>

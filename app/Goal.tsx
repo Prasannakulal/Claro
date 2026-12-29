@@ -14,8 +14,12 @@ export default function Goal() {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [result,setResult]=useState<Result|null>(null);
-  return <div className="discovery"><div className="hero"><Solar/><div className="prompt">
-    <h2><Icon name="Spark" size={21}/> Find solar installers</h2>
+  return <div className="discovery"><div className="hero">
+      <div><h1>Find solar installers<br/>in your district.</h1>
+      <p>Search Hyderabad or Medchal–Malkajgiri, then review the evidence for each supplier.</p></div>
+      <Solar/>
+    </div>
+    <div className="prompt">
     <form onSubmit={async event=>{
       event.preventDefault();
       if (busy) return;
@@ -29,11 +33,12 @@ export default function Goal() {
       } catch {setError("Could not reach the Scout server.");}
       finally {setBusy(false);}
     }}>
+      <div className="ask"><Icon name="Scout" size={21}/>
       <input name="goal" required maxLength={500} aria-label="Search goal" disabled={busy}
         defaultValue="Find 10 solar installers in Hyderabad"/>
-      <button disabled={busy}>{busy?"Searching…":"Run Scout"}<Icon name="Arrow"/></button>
+      <button disabled={busy}>{busy?"Searching…":"Run Scout"}<Icon name="Arrow"/></button></div>
       <label className="toggle"><input type="checkbox" name="live" disabled={busy}/> Refresh public sources before searching</label>
-    </form></div></div>
+    </form></div>
     <div className="results" aria-live="polite">
       {error && <p role="alert">{error}</p>}
       {result && <>

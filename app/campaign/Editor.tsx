@@ -38,10 +38,10 @@ export default function Editor({initial,eligible,switching}:{initial:State;eligi
   return <>
       {unsaved&&state.version>0&&<p>Saving or generating replaces the active campaign and clears its tester links and responses. <a href="/campaign">Return to active campaign</a></p>}
     <section>
-      <div><small>STATUS</small><h3>{dirty||unsaved?"Unsaved changes":state.status}</h3></div>
-      <div><small>PROPOSED RECIPIENTS</small><h3>{eligible.length}</h3></div>
-      <div><small>COMBINED COST</small><h3>{warning?"Check amounts":"₹"+total.toLocaleString("en-IN")+" / ₹50,000"}</h3></div>
-      <div><small>DRAFT SOURCE</small><h3>{state.source}</h3></div>
+      <div><small>Status</small><h3>{dirty||unsaved?"Unsaved changes":state.status}</h3></div>
+      <div><small>Recipients</small><h3>{eligible.length}</h3></div>
+      <div><small>Total budget</small><h3>{warning?"Check amounts":"₹"+total.toLocaleString("en-IN")+" / ₹50,000"}</h3></div>
+      <div><small>Draft source</small><h3>{state.source}</h3></div>
     </section>
     <div className="planner"><form onSubmit={e=>e.preventDefault()}>
       <button disabled={busy||dirty} onClick={()=>run("generate")}>Generate draft</button>

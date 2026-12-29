@@ -1,4 +1,4 @@
-# Claro Engineer Network
+# Engineer Network
 
 Local Scout prototype. Use Node 24 (`nvm use`), then `npm ci` on a fresh checkout.
 Run `npm run dev` and open http://127.0.0.1:3000. Local development uses a loopback-only preview. Keep it off public networks.

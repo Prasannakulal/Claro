@@ -10,7 +10,7 @@ export default function Directory({rows,initial}:{rows:Row[];initial:string}){
   return <article className="directory">
     <div className="toolbar">
       <h2>Supplier directory <span className="count">{matches.length}</span></h2>
-      <label className="search"><Icon name="Scout"/><input type="search" aria-label="Search directory" placeholder="Search by name or ID" value={q} onChange={e=>{search(e.target.value);setPage(0)}}/></label>
+      <label className="search"><Icon name="Scout"/><input type="search" aria-label="Search directory" placeholder="Name or ID" value={q} onChange={e=>{search(e.target.value);setPage(0)}}/></label>
       <label className="filter"><Icon name="Filter"/><select aria-label="Filter by district" value={district} onChange={e=>{choose(e.target.value);setPage(0)}}>
         <option value="">All districts</option>{[...new Set(rows.map(r=>r.locationHint))].sort().map(d=><option key={d}>{d}</option>)}
       </select></label>
