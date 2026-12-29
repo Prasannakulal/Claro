@@ -21,7 +21,7 @@ export default function Mark({id,grade}:{id:string;grade?:Grade}){
   }}>
     <label><input type="radio" required name="verdict" value="correct" defaultChecked={grade?.correct===true}/> Correct</label>
     <label><input type="radio" required name="verdict" value="incorrect" defaultChecked={grade?.correct===false}/> Incorrect</label>
-    <input name="note" aria-label="Review reason" placeholder="Why? Leave out personal details." defaultValue={grade?.note} minLength={3} maxLength={500} required/>
+    <input name="note" aria-label="Review reason" placeholder="Explain your decision" defaultValue={grade?.note} minLength={3} maxLength={500} required/>
     <button disabled={busy}>{busy?"Saving…":grade?"Update decision":"Save decision"}</button>
     {error&&<div role="alert">{error}</div>}
   </form>;

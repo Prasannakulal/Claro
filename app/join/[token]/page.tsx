@@ -1,3 +1,4 @@
+import {Brand} from "../../UI";
 import {loadCampaign} from "../../../modules/campaign/store";
 import {findInvite,leaderboard} from "../../../modules/onboarding/testers";
 import {message,titles} from "../../../modules/campaign/rules";
@@ -11,7 +12,7 @@ export default async function Join({params}:{params:Promise<{token:string}>}){
   const invite=findInvite(state,token);
   if(!invite)return notFound();
   const s=invite.segment;
-  return <main className="join"><small>ENGINEER NETWORK · TEST ONLY</small>
+  return <main className="join"><Brand/><small>Engineer Network · TEST ONLY</small>
     {invite.status==="Ignored"?<h1>You’ve opted out.</h1>:invite.signup?<><h1>Welcome to the test network</h1>
       <h3>{invite.signup.district} leaderboard</h3><p>Everyone who joins earns 10 demo points. Equal scores share a rank.</p>
       {leaderboard(state,invite.signup.district).map(m=><article key={m.alias} className="evidence"><strong>{m.alias} · {m.points} points</strong><div>{m.benefit}</div></article>)}</>:

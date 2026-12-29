@@ -44,15 +44,15 @@ export default function Editor({initial,eligible,switching}:{initial:State;eligi
       <div><small>DRAFT SOURCE</small><h3>{state.source}</h3></div>
     </section>
     <div className="planner"><form onSubmit={e=>e.preventDefault()}>
-      <button disabled={busy||dirty} onClick={()=>run("generate")}>Generate new draft</button>
+      <button disabled={busy||dirty} onClick={()=>run("generate")}>Generate draft</button>
       <button className="secondary" onClick={()=>setPreview(!preview)}>{preview?"Edit copy":"Preview messages"}</button>
     </form>
-    <small>One active campaign. A new draft replaces the current version and requires fresh approval. Only aggregate counts go to the provider.</small></div>
+    <small>Saving a new draft replaces the current campaign and requires approval.</small></div>
     <div className="campaigns">{segments.map(s=>{
       const offer=draft[s],people=eligible.filter(m=>m.segment===s);
       return <article className="evidence" key={s}><small>{people.length} PROPOSED · {s==="install"?"TRAINING":"HANDOVER KIT"}</small>
         <h3>{titles[s]}</h3>
-        <ul>{people.map(m=><li key={m.id}><a href={"/analyst?q="+m.id}>{m.name}</a></li>)}</ul>
+        <ul>{people.map(m=><li key={m.id}><a href={"/analyst?q="+m.id+(state.runId?"&run="+state.runId:"")}>{m.name}</a></li>)}</ul>
         {!people.length&&<p>No eligible matches in this group.</p>}
         {preview?<><strong>{offer.angle}</strong><p>{offer.reason}</p>
           {([false,true]).map(te=><div key={String(te)} lang={te?"te":"en"}>
@@ -64,7 +64,7 @@ export default function Editor({initial,eligible,switching}:{initial:State;eligi
     })}</div>
     {state.status==="Approved"&&!dirty&&<article className="evidence">
       <h3>Tester invitations</h3>
-      <p>Use one link per consenting tester. Localhost links work only on this device. Reload to see recorded responses. A new draft or rejection deactivates these links and clears the current responses.</p>
+      <p>Share only with consenting testers. Replacing or rejecting this campaign clears responses and disables links.</p>
       {state.invites?.map((i,n)=><div key={i.token}><a target="_blank" rel="noreferrer" href={"/join/"+i.token}>Tester {n+1} · {titles[i.segment]} ↗</a> · {i.status}</div>)}
       <h3>Feedback for the next draft</h3>
       {outcomes(state).map(c=><p key={c.segment}>{titles[c.segment]} · {c.joined} joined · {c.openedOnly} opened only · {c.optedOut} opted out · {c.pending} pending</p>)}
@@ -73,7 +73,7 @@ export default function Editor({initial,eligible,switching}:{initial:State;eligi
     </article>}
     <div className="decision"><div aria-live="polite">{warning||notice||(dirty?"Save edits before approval.":!eligible.length?"Add eligible suppliers to approve.":unsaved||!state.version?"Generate or save the starter draft before approval.":"Preview both languages before approving.")}</div>
       <button className="secondary" disabled={busy||!!warning} onClick={()=>run("save")}>Save as draft</button>
-      <button className="secondary" disabled={busy||unsaved||dirty||state.status==="Rejected"} onClick={()=>run("reject")}>Reject</button>
+      <button className="secondary" disabled={busy||!state.version||unsaved||dirty||state.status==="Rejected"} onClick={()=>run("reject")}>Reject</button>
       <button disabled={busy||unsaved||!state.version||!preview||dirty||!!warning||!eligible.length||state.status!=="Draft"} onClick={()=>run("approve")}>{busy?"Working…":"Approve campaign"}</button>
     </div></>;
 }

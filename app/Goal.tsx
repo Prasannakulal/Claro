@@ -1,4 +1,6 @@
 "use client";
+import {Icon} from "./UI";
+import Solar from "./Solar";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Candidate } from "../modules/scout/tgredco";
@@ -12,8 +14,8 @@ export default function Goal() {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [result,setResult]=useState<Result|null>(null);
-  return <div className="planner">
-    <strong>Find solar installation candidates</strong>
+  return <div className="discovery"><div className="hero"><Solar/><div className="prompt">
+    <h2><Icon name="Spark" size={21}/> Find solar installers</h2>
     <form onSubmit={async event=>{
       event.preventDefault();
       if (busy) return;
@@ -29,21 +31,20 @@ export default function Goal() {
     }}>
       <input name="goal" required maxLength={500} aria-label="Search goal" disabled={busy}
         defaultValue="Find 10 solar installers in Hyderabad"/>
-      <button disabled={busy}>{busy?"Planning…":"Run Scout"}</button>
-      <label style={{width:"100%"}}><input type="checkbox" name="live" disabled={busy} style={{width:"auto"}}/> Refresh TGREDCO and matching company websites before searching</label>
-    </form>
-    <div aria-live="polite">
+      <button disabled={busy}>{busy?"Searching…":"Run Scout"}<Icon name="Arrow"/></button>
+      <label className="toggle"><input type="checkbox" name="live" disabled={busy}/> Refresh public sources before searching</label>
+    </form></div></div>
+    <div className="results" aria-live="polite">
       {error && <p role="alert">{error}</p>}
       {result && <>
         <strong>{result.query.district} · {result.rows.length} of {result.query.count} requested candidates</strong>
-        <p>{result.source} · {result.matches} location matches · {result.model}
+        <details><summary>Search details</summary><p>{result.source} · {result.matches} location matches · {result.model}
           {result.metering ? " · "+result.metering.input+" input / "+result.metering.output+" output tokens · estimated $"+result.metering.estimatedUSD.toFixed(6) : " · usage unavailable"}</p>
         {result.rows.length < result.query.count && <p>Too few matching records. No other districts were included.</p>}
         {result.steps.map(step=><p key={step.source}><a href={step.source} target="_blank" rel="noreferrer">{new URL(step.source).hostname}</a> · {step.message}</p>)}
-        <ol>{result.rows.map(c=><li key={c.registration}><a href={c.sources[0]} target="_blank" rel="noreferrer">{c.name} ↗</a> · {c.score}/100 · {c.status} · <a href={"/analyst?run="+result.runId+"&q="+c.registration}>Inspect</a></li>)}</ol>
-        {result.rows.length>0 && <a className="open" href={"/analyst?run="+result.runId}>Review this shortlist →</a>}
+        </details><ol>{result.rows.map(c=><li key={c.registration}><a href={c.sources[0]} target="_blank" rel="noreferrer">{c.name} ↗</a> · {c.score}/100 · {c.status} · <a href={"/analyst?run="+result.runId+"&q="+c.registration}>Inspect</a></li>)}</ol>
+        {result.rows.length>0 && <a className="button" href={"/analyst?run="+result.runId}>Review this shortlist →</a>}
       </>}
     </div>
-    <small>Groq receives your goal. Gemini is used only if Groq is unavailable. Results are unverified location matches.</small>
   </div>;
 }

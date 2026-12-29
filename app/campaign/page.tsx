@@ -1,5 +1,5 @@
 import {requireReviewer} from "../../modules/platform/access";
-import Signout from "../../app/Signout";
+import Header from "../Header";
 import {eligible,loadCampaign} from "../../modules/campaign/store";
 import {shortlist} from "../../modules/scout/shortlist";
 import {starter,type State} from "../../modules/campaign/rules";
@@ -15,9 +15,9 @@ export default async function Campaign({searchParams}:{searchParams:Promise<{run
   const switching=saved.runId!==run;
   const state:State=switching?{version:saved.version,runId:run,status:"Draft",source:"Starter template",draft:starter,updated:"",audience}:
     saved.version?saved:{...saved,audience};
-  return <><header><strong>Engineer Network</strong><a href={scope?"/analyst?run="+scope.runId:"/analyst"}>← Analyst</a><Signout/></header>
-    <main><small>03 &nbsp; / &nbsp; CAMPAIGN MANAGER</small><h1>Campaign review</h1>
-      <p>Only strong evidence matches enter the proposed audience. Each business represents one potential enrolment. Approval records your decision. No messages are sent.</p>
+  return <><Header active="Campaign" run={scope?.runId}/>
+    <main><h1>Campaign review</h1>
+      <p>Only strong matches qualify. Approval creates tester links and sends no messages.</p>
       {scope&&<p>{scope.query.district} · {audience.length} eligible out of {scope.ids.length} shortlisted.</p>}
       {scope&&!audience.length&&switching?<p>No strong matches in this search. <a href="/">Return to Scout</a></p>:
         <Editor key={run} initial={state} eligible={audience} switching={switching}/>}

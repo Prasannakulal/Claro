@@ -1,12 +1,12 @@
 "use client";
 import {useState} from "react";
-export default function Advice({ids}:{ids:string[]}){
+export default function Advice({ids,run}:{ids:string[];run?:string}){
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
   const [tips,setTips]=useState<Record<string,string>>({});
   if(!ids.length)return null;
   return <div className="planner">
-    <strong>Choose the next verification step for {ids.length} suppliers</strong>
+
     <form onSubmit={async e=>{
       e.preventDefault();
       setBusy(true);setMessage("");setTips({});
@@ -21,8 +21,8 @@ export default function Advice({ids}:{ids:string[]}){
       }catch{setMessage("Could not reach the analyst.")}
       finally{setBusy(false)}
     }}>
-      <button disabled={busy}>{busy?"Checking…":"Suggest next checks"}</button>
+      <button disabled={busy}>{busy?"Checking…":"Suggest checks ("+ids.length+")"}</button>
     </form><div aria-live="polite">{message}</div>
-    {Object.entries(tips).map(([id,tip])=><div key={id}><a href={"/analyst?q="+id}>{id}</a> · {tip}</div>)}
+    {Object.entries(tips).map(([id,tip])=><div key={id}><a href={"/analyst?q="+id+(run?"&run="+run:"")}>{id}</a> · {tip}</div>)}
   </div>
 }
