@@ -1,3 +1,5 @@
+import {inDistrict} from "../ai/scout.ts";
+import {mergeCandidates} from "./merge.ts";
 import {remote,snapshot,put} from "../platform/db.ts";
 import { mkdir,rename,writeFile } from "node:fs/promises";
 import {join} from "node:path";
@@ -7,7 +9,7 @@ import {businessClues,research,readSite,type Clues} from "./research.ts";
 import {review,latestChecks} from "./review.ts";
 import type {Plan} from "../ai/planner.ts";
 
-async function loadPDF(){
+export async function loadPDF(){
   const bytes = await fetchDirectory();
   const {readPages} = await import("./pdf.ts");
   return readPages(bytes);
@@ -30,26 +32,11 @@ export async function refresh(query:Plan, current:Awaited<ReturnType<typeof revi
   // Leave time for provider fallback, storage and the response before the browser timeout.
   const deadline=Date.now()+60000;
   const steps:{source:string;message:string}[]=[];
-  let catalog=current;
-  const clues=new Map<string,Clues>();
+  const {catalog,clues,steps:updates}=await refreshDirectory(query,current,tools.pdf);
+  steps.push(...updates);
   const checks=new Map(saved);
-  try {
-    const pages=await tools.pdf();
-    const parsed=parseDirectory(pages,(id,row)=>{if(targets.has(id))clues.set(id,businessClues(row))});
-    const count=(items:typeof parsed.candidates)=>items.filter(c=>c.locationHint===query.district).length;
-    if(parsed.candidates.length<Math.max(50,current.candidates.length*0.8) ||
-        count(parsed.candidates)<Math.max(1,count(current.candidates)*0.8))
-      throw new Error("Incomplete directory");
-    catalog={...parsed,label:"TGREDCO · "+pages.length+" pages · "+new Date().toISOString().slice(0,10)};
-    await save(tools.folder,"results.json",catalog);
-    steps.push({source:directory,message:pages.length+" pages · "+parsed.candidates.length+" candidates"});
-  } catch(error) {
-    catalog=current;
-    clues.clear();
-    const reason=error instanceof Error && error.message==="Incomplete directory"?"Incomplete directory":"Directory unavailable";
-    steps.push({source:directory,message:reason+" · retained "+current.candidates.length+" saved candidates"});
-  }
-  const eligible=catalog.candidates.filter(c=>!c.conflict && c.locationHint===query.district && targets.has(c.registration))
+  if(catalog!==current)await save(tools.folder,"results.json",catalog);
+  const eligible=catalog.candidates.filter(c=>inDistrict(c,query.district) && targets.has(c.registration))
     .sort((a,b)=>(priority.get(b.registration)??0)-(priority.get(a.registration)??0)).slice(0,query.count);
   // Distinct, fixed hosts. Bound simultaneous downloads and retain priority order in the log.
   let updated=false;
@@ -72,4 +59,30 @@ export async function refresh(query:Plan, current:Awaited<ReturnType<typeof revi
   }
   if(updated) await save(tools.folder,"checks.json",[...checks.values()]);
   return {catalog,checks,steps};
+}
+
+export async function refreshDirectory(query:Plan,current:Awaited<ReturnType<typeof review>>,pdf=loadPDF){
+  const steps:{source:string;message:string}[]=[];
+  let catalog=current;
+  const clues=new Map<string,Clues>();
+
+  try {
+    const pages=await pdf();
+    const parsed=parseDirectory(pages,(id,row)=>{if(targets.has(id))clues.set(id,businessClues(row))});
+    const count=(items:typeof parsed.candidates)=>items.filter(c=>inDistrict(c,query.district)).length;
+    const original=current.candidates.filter(c=>c.sources.some(url=>url.startsWith(directory)));
+    const other=current.candidates.filter(c=>!c.sources.some(url=>url.startsWith(directory)));
+    if(parsed.candidates.length<Math.max(50,original.length*0.8) ||
+        count(parsed.candidates)<Math.max(1,count(original)*0.8))
+      throw new Error("Incomplete directory");
+    catalog={...parsed,refreshedAt:new Date().toISOString(),candidates:mergeCandidates(parsed.candidates,other).candidates,label:"TGREDCO · "+pages.length+" pages · "+new Date().toISOString().slice(0,10)};
+
+    steps.push({source:directory,message:pages.length+" pages · "+parsed.candidates.length+" candidates"});
+  } catch(error) {
+    catalog=current;
+    clues.clear();
+    const reason=error instanceof Error && error.message==="Incomplete directory"?"Incomplete directory":"Directory unavailable";
+    steps.push({source:directory,message:reason+" · retained "+current.candidates.length+" saved candidates"});
+  }
+  return {catalog,clues,steps};
 }

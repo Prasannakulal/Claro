@@ -6,7 +6,7 @@ import {tmpdir} from "node:os";
 import {parseDirectory} from "../modules/scout/tgredco.ts";
 import {decide,evaluate,ReviewError} from "../modules/analyst/decisions.ts";
 import {assessments,saveDecision} from "../modules/analyst/store.ts";
-const c=parseDirectory([{page:1,text:"TSRE100000\nFixture Energy Pvt Ltd\nHyderabad"}]).candidates[0];
+const c=parseDirectory([{page:1,text:"TSRE100000\nFixture Energy Pvt Ltd\nHyderabad 500001"}]).candidates[0];
 const fields={version:0,action:"Approved",name:c.name,page:c.sources[0],note:"Checked supplier identity and installation services",
   source:"https://example.org/services",confirmed:true,service:"install",pdfPin:"500001",webPin:"500001"};
 

@@ -30,16 +30,22 @@ const districtAliases: [RegExp, District][] = [
   [/^vijayawada$/i, "Vijayawada"],
   [/^guntur$/i, "Guntur"],
   [/^tirupati$/i, "Tirupati"],
-  [/^indore$/i, "Indore"],
-  [/^bhopal$/i, "Bhopal"],
-  [/^jabalpur$/i, "Jabalpur"],
-  [/^(?:mangalore|mangaluru)$/i, "Mangalore"],
-  [/^(?:bengaluru|bangalore)$/i, "Bengaluru"],
+  [/^kurnool$/i, "Kurnool"],
+  [/^kakinada$/i, "Kakinada"],
+  [/^(?:ongole|prakasam)$/i, "Ongole"],
+  [/^srikakulam$/i, "Srikakulam"],
+  [/^bapatla$/i, "Bapatla"],
+  [/^nellore$/i, "Nellore"],
+  [/^(?:rajahmundry|rajamahendravaram)$/i, "Rajahmundry"],
+  [/^anantapur$/i, "Anantapur"],
+  [/^kadapa$/i, "Kadapa"],
 ];
 
 export function directoryPlan(goal:string):Plan|null{
   const text=goal.normalize("NFKC").trim().replace(/\s+/g," ");
-  const match=/^(?:(?:find|show(?: me)?|list|get) )?(?:(\d{1,2}) )?(?:solar (?:panel )?installers? (?:in|near|around) )?([a-z][a-z –-]{2,40})[.?!]?$/i.exec(text);
+  const campaign=/^find (\d{1,2}) reliable solar installers (?:near|in) ([a-z –-]+?) and get them to join us[.!]?$/i.exec(text);
+  if(campaign)return directoryPlan("Find "+campaign[1]+" solar installers in "+campaign[2]);
+  const match=/^(?:(?:find|show(?: me)?|list|get) )?(?:(\d{1,2}) )?(?:(?:reliable )?solar (?:panel )?installers? (?:in|near|around) )?([a-z][a-z –-]{2,40})[.?!]?$/i.exec(text);
   if(!match)return null;
   const count=Number(match[1]??20);
   if(count<1||count>50)return null;
@@ -53,7 +59,7 @@ export function goalIssue(goal:string){
   if(!goal.trim()||goal.length>500)return "Enter a search goal of 1–500 characters.";
   if(!districts.some(d=>mentionsDistrict(goal,d)))
     return "Include a supported district in your search (e.g. Hyderabad, Medchal–Malkajgiri, Warangal, Ranga Reddy, Pune).";
-  const count=goal.trim().match(/^(?:(?:find|list|show(?: me)?|get)\s+)?([+-]?\d+(?:\.\d+)?)\s+(?:solar|installers?)/i);
+  const count=goal.trim().match(/^(?:(?:find|list|show(?: me)?|get)\s+)?([+-]?\d+(?:\.\d+)?)\s+(?:reliable\s+)?(?:solar|installers?)/i);
   if(count&&(!Number.isInteger(Number(count[1]))||Number(count[1])<1||Number(count[1])>50))
     return "Request between 1 and 50 installers in one search.";
 }

@@ -66,6 +66,6 @@ test("prioritize shortlisted suppliers and report partial evidence without savin
       return "Fixture Solar 27\nPlot 122 Hyderabad 500032\nservice@example.org";
     }},new Map([[id,100]]));
   assert.match(result.steps[1].message,/2\/3 pages read · some pages unavailable/);
-  assert.equal(result.checks.get(id)?.pages?.[1].signals.length,3);
+  assert.deepEqual(result.checks.get(id)?.pages?.[1].signals,["Business domain matches","PIN matches","Plot number matches","District matches"]);
   assert.doesNotMatch(await readFile(join(folder,"checks.json"),"utf8"),/example.org|500032/);
 });

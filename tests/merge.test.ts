@@ -53,3 +53,32 @@ test("parses secondary PDF and recovers gracefully when secondary site is down",
   assert.equal(res.candidates.length, 0);
   assert.match(res.step.message, /unavailable/i);
 });
+
+test("matches on businessDomain or similar core name in same district and flags doubtful pairs", () => {
+  const primary = parseDirectory([
+    { page: 1, text: "TSRE180901\nM/s. Kakatiya Solar Systems Pvt. Ltd.\nWarangal - 506001" },
+  ]).candidates;
+  const secondary = [
+    {
+      registration: "OSM-1",
+      name: "Kakatiya Solar Systems",
+      locationHint: "Check district",
+      addressClues: { district: "Warangal" },
+      sources: ["https://www.openstreetmap.org/node/1"],
+      status: "Needs review" as const,
+    },
+    {
+      registration: "OSM-2",
+      name: "Kakatiya Solar Tech",
+      locationHint: "Check district",
+      addressClues: { district: "Warangal" },
+      sources: ["https://www.openstreetmap.org/node/2"],
+      status: "Needs review" as const,
+    },
+  ];
+  const merged = mergeCandidates(primary, secondary);
+  assert.equal(merged.duplicatesMerged, 1);
+  assert.equal(merged.added, 1);
+  assert.equal(merged.doubtfulPairs.length, 1);
+  assert.equal(merged.doubtfulPairs[0].incoming.name, "Kakatiya Solar Tech");
+});

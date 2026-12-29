@@ -54,3 +54,27 @@ test("extracts dynamic district and non-personal address clues",()=>{
  assert.equal(c.businessDomain,"kakatiyasolar.in");
  assert.doesNotMatch(JSON.stringify(c),/9876543210|owner@/);
 });
+
+test("prefixed and wrapped supplier names never count as independent address clues",()=>{
+  const rows=parseDirectory([{page:1,text:"TSRE180001\nM/s. Fixture Solar Pvt Ltd, Plot 42, Jubilee Hills, Hyderabad\nTSRE180002\nM/s.Fixture\nEnergy Pvt Ltd, Plot 14, Warangal"}]).candidates;
+  assert.equal(rows[0].addressClues?.locality,"Jubilee Hills");
+  assert.equal(rows[1].addressClues?.locality,undefined);
+});
+
+test("street names do not override the district and wrapped business suffixes stay in the name",()=>{
+  const rows=parseDirectory([{page:1,text:"TSRE180001\nM/s. Fixture Solar\nSolutions\nWarangal Cross\nRoads, Khammam - 507003\nTSRE180002\nExample H\nNo. 22, Warangal Highway Road, Karimnagar. 505469\nTSRE180003\nOther Company\nHyderabad Road, Warangal 506001"}]).candidates;
+  assert.deepEqual(rows.map(c=>c.addressClues?.district),["Khammam","Karimnagar","Warangal"]);
+  assert.deepEqual(rows.map(c=>c.name),["Fixture Solar Solutions","Example","Other Company"]);
+  assert.equal(rows[2].locationHint,"Check district");
+});
+
+import {sameSnapshot} from "../modules/scout/review.ts";
+test("local replay retains conflicts and refuses a changed registration, PIN, domain or source",()=>{
+  const parsed=parseDirectory([{page:1,text:"TSRE180001\nSolar One\nHyderabad 500001\nTSRE180001\nDifferent Name\nHyderabad 500001"}]);
+  const saved={...parsed,label:"Previous import"};
+  assert.equal(saved.candidates[0].conflict,true);
+  assert.equal(sameSnapshot(saved,parsed),true);
+  for(const change of [{conflict:undefined},{directoryPin:"500002"},{registration:"TSRE180003"},{businessDomain:"other.in"},{sources:["https://different.in"]}]){
+    assert.equal(sameSnapshot({...saved,candidates:[{...saved.candidates[0],...change}]},parsed),false);
+  }
+});

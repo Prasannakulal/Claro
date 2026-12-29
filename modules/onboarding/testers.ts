@@ -1,16 +1,19 @@
 import {budget,type State,type Segment} from "../campaign/rules.ts";
 
-export const districts=["Hyderabad","Medchal–Malkajgiri"] as const;
+import {districts} from "../ai/planner.ts";
+export {districts};
 export const skills=["Installation","Maintenance","Project coordination"] as const;
 export type Invite={token:string;segment:Segment;memberId?:string;status:"Pending"|"Opened"|"Ignored"|"Joined";at?:string;
   signup?:{district:typeof districts[number];skill:typeof skills[number];consentAt:string}};
 export function invitations(state:State):Invite[]{
   if(state.status!=="Approved")return [];
   budget(state.draft,state.audience);
-  const seats=state.audience.slice(0,5);
-  const other=state.audience.find(m=>m.segment!==seats[0]?.segment);
-  if(other&&!seats.includes(other))seats[seats.length-1]=other;
-  return seats.map(m=>({token:crypto.randomUUID(),segment:m.segment,memberId:m.id,status:"Pending"}));
+  // Demo testers try an offer independently of any particular business.
+  const groups=[...new Set(state.audience.map(member=>member.segment))];
+  if(!groups.length)return [];
+  return Array.from({length:5},(_,i)=>({
+    token:crypto.randomUUID(),segment:groups[i%groups.length],status:"Pending" as const
+  }));
 }
 export function findInvite(state:State,token:string){
   if(state.status!=="Approved"||!token)return undefined;
@@ -18,7 +21,14 @@ export function findInvite(state:State,token:string){
 }
 export function record(state:State,token:string,event:string,district:string,skill:string,consent:boolean){
   const invite=findInvite(state,token);
-  if(!invite||invite.status==="Ignored"||invite.status==="Joined")throw Error("Inactive invitation");
+  if(!invite)throw Error("Inactive invitation");
+  if(event==="Withdraw"&&invite.status==="Joined"){
+    delete invite.signup;
+    invite.status="Ignored";
+    invite.at=new Date().toISOString();
+    return;
+  }
+  if(invite.status==="Ignored"||invite.status==="Joined")throw Error("Inactive invitation already answered");
   const at=new Date().toISOString();
   if(event==="Joined"){
     const d=districts.find(x=>x===district),s=skills.find(x=>x===skill);
@@ -41,4 +51,14 @@ export function outcomes(state:State){
       optedOut:rows.filter(i=>i.status==="Ignored").length,
       pending:rows.filter(i=>i.status==="Pending").length};
   });
+}
+
+// Only counts and offer values cross the model boundary. Rebuild from known fields.
+export function feedback(state:State){
+  const history=[...(state.history??[])];
+  if(state.status==="Approved")history.push({version:state.version,updated:state.updated,
+    counts:outcomes(state),install:state.draft.install.reward,epc:state.draft.epc.reward});
+  return history.filter(h=>h.counts.some(c=>c.joined+c.openedOnly+c.optedOut>0)).slice(-3)
+    .map(h=>h.counts.map(({segment,joined,openedOnly,optedOut,pending})=>
+      ({segment,reward:h[segment],joined,openedOnly,optedOut,pending})));
 }

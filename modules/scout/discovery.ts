@@ -9,11 +9,17 @@ import type {PageFinding} from "./research.ts";
 
 export type SearchProvider = { provider: "brave" | "serper" | "tavily"; key: string };
 
-export function activeSearchProvider(env: Record<string, string | undefined> = process.env): SearchProvider | null {
-  if (env.SERPER_API_KEY?.trim()) return { provider: "serper", key: env.SERPER_API_KEY.trim() };
-  if (env.TAVILY_API_KEY?.trim()) return { provider: "tavily", key: env.TAVILY_API_KEY.trim() };
-  if (env.BRAVE_SEARCH_API_KEY?.trim()) return { provider: "brave", key: env.BRAVE_SEARCH_API_KEY.trim() };
-  return null;
+export function searchProviders(env:Record<string,string|undefined>=process.env){
+  const providers:SearchProvider[]=[];
+  for(const provider of ["serper","tavily","brave"] as const){
+    const key=env[provider==="brave"?"BRAVE_SEARCH_API_KEY":provider.toUpperCase()+"_API_KEY"]?.trim();
+    if(key)providers.push({provider,key});
+  }
+  return providers;
+}
+
+export function activeSearchProvider(env:Record<string,string|undefined>=process.env):SearchProvider|null {
+  return searchProviders(env)[0]??null;
 }
 
 function extractHostsFromUrls(urls: unknown[]): string[] {
@@ -33,7 +39,7 @@ export async function searchHosts(c:Candidate,keyOrProvider:string|SearchProvide
       ? (keyOrProvider ? { provider: "brave", key: keyOrProvider } : null)
       : keyOrProvider;
   if(!cfg?.key||c.conflict)return [];
-  const district = c.addressClues?.district || c.locationHint;
+  const district = c.addressClues?.district || c.serviceZone || c.locationHint;
   const q = `${c.name} ${district} solar official website`;
 
   if (cfg.provider === "serper") {
@@ -102,7 +108,7 @@ function escapeRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function validateAddressSignals(c: Candidate, text: string) {
+export function validateAddressSignals(c: Candidate, text: string) {
   const signals: string[] = [];
   const webPins = [...new Set([...text.matchAll(/\b([1-9]\d{2})[ \t]?(\d{3})\b/g)].map(m => m[1] + m[2]))];
   let matchedPin = false;
@@ -128,7 +134,7 @@ function validateAddressSignals(c: Candidate, text: string) {
     matchedLocality = true;
     signals.push("Locality matches");
   }
-  const district = c.addressClues?.district || (c.locationHint !== "Check district" ? c.locationHint : undefined);
+  const district = c.addressClues?.district || c.serviceZone || (c.locationHint !== "Check district" ? c.locationHint : undefined);
   if (district && new RegExp(`\\b${escapeRegex(district.replace("–", "[–-]"))}\\b`, "i").test(text)) {
     signals.push("District matches");
   }
@@ -154,7 +160,8 @@ export async function discover(c:Candidate,hosts:string[],deadline:number,get=pu
       let policy:Response;
       try{policy=await get(base+"robots.txt",signal())}catch{continue}
       if(policy.status>=300&&policy.status<400)continue;
-      try{await checkPolicy(policy)}catch{break}
+      let policyState: { singlePageOnly: boolean; disallowed: string[] };
+      try{policyState = await checkPolicy(policy)}catch{break}
       const urls=[base],pages:PageFinding[]=[];
       let best:PageFinding|undefined,matchedPin=false;
       let bestAddressMatch:"exact"|"partial"|"mismatch"|"unconfirmed"="unconfirmed";
@@ -165,7 +172,9 @@ export async function discover(c:Candidate,hosts:string[],deadline:number,get=pu
           const response=await get(source,signal());
           if(!response.ok||!response.headers.get("content-type")?.includes("text/html"))throw Error();
           const html=await response.text();
-          if(source===base)urls.push(...infoLinks(html,base));
+          if(source===base && !policyState.singlePageOnly){
+            urls.push(...infoLinks(html,base).filter(u=>!policyState.disallowed.some(d=>new URL(u).pathname.startsWith(d))));
+          }
           const text=visibleText(html);
           const hit=assess(c.name,text);
           const signals:string[]=[];
@@ -173,7 +182,9 @@ export async function discover(c:Candidate,hosts:string[],deadline:number,get=pu
           const addr = hit.identity ? validateAddressSignals(c, text) : { signals: [], matchedPin: false, addressMatch: "unconfirmed" as const };
           if(addr.matchedPin) matchedPin=true;
           signals.push(...addr.signals);
-          const page={source,summary:hit.summary,signals};
+          if(hit.direct)signals.push("Direct installation claim");
+          if(hit.epc)signals.push("Direct EPC claim");
+          const page={source,summary:hit.summary,quote:hit.quote,signals};
           pages.push(page);
           if(hit.identity && (!best||hit.installationMention||addr.addressMatch==="exact")){
             best=page;
@@ -181,7 +192,9 @@ export async function discover(c:Candidate,hosts:string[],deadline:number,get=pu
           }
         }catch{pages.push({source,summary:"Unavailable or restricted",signals:[]})}
       }
-      if(best && (host===domain||matchedPin)){
+      const zoneMention=c.serviceZone && method==="search" && pages.some(page=>
+        page.summary.startsWith("Name match")&&page.signals.includes("District matches"));
+      if(best && (host===domain||matchedPin||zoneMention)){
         const discoveryLabel = host===domain ? "Directory domain" : method==="guess" ? "Domain probe" : "Web search";
         return {registration:c.registration,name:c.name,kind:"Website",summary:best.summary,source:best.source,
           checked:new Date().toISOString(),pages,matchedPin:matchedPin?c.directoryPin:undefined,

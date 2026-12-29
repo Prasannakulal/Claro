@@ -1,19 +1,31 @@
 import {authorize} from "../../../modules/platform/access";
-import {assessments} from "../../../modules/analyst/store";
-import {enrich} from "../../../modules/scout/enrich";
-import {mergeCandidates} from "../../../modules/scout/merge";
-import {refresh,save} from "../../../modules/scout/refresh";
-import {scoutOverpass} from "../../../modules/scout/sources/overpass";
-import {fetchSecondaryDirectory,secondarySources} from "../../../modules/scout/sources/secondary";
+import {runWorkflow} from "../../../modules/orchestrator/workflow";
 import {audit} from "../../../modules/platform/db";
 import {primaryFirst,outage} from "../../../modules/ai/fallback";
-import {models,plan,mentionsDistrict} from "../../../modules/ai/planner";
-import {searchDirectory} from "../../../modules/ai/scout";
-import {review,latestChecks} from "../../../modules/scout/review";
+import {enrichPlan,models,plan,mentionsDistrict} from "../../../modules/ai/planner";
 import {configured,example,directoryPlan,goalIssue,failure,type Stage} from "../../../modules/scout/recovery";
 
 let busy=false;
 export async function POST(req:Request){
+  if(req.headers.get("accept")!=="application/x-ndjson")return execute(req);
+  const encoder=new TextEncoder();
+  const stream=new ReadableStream({
+    async start(controller){
+      const send=(event:object)=>{
+        if(!req.signal.aborted && controller.desiredSize!==null)
+          controller.enqueue(encoder.encode(JSON.stringify(event)+"\n"));
+      };
+      try{
+        const result=await execute(req,send);
+        send({result:await result.json(),status:result.status});
+      }catch{send({status:503,result:{error:"Search interrupted. Retry to resume from saved evidence."}})}
+      finally{if(controller.desiredSize!==null)controller.close()}
+    }
+  });
+  return new Response(stream,{headers:{"Content-Type":"application/x-ndjson","Cache-Control":"no-store"}});
+}
+
+async function execute(req:Request,progress:(event:object)=>void=()=>{}){
   const runId=crypto.randomUUID(),start=Date.now();
   function problem(status:number,code:string,error:string){
     return Response.json({code,error,runId},{status});
@@ -35,6 +47,7 @@ export async function POST(req:Request){
     stage="save";
     await audit({actor,runId,at:new Date().toISOString(),model,elapsedMs:Date.now()-start,step,...details});
     stage=prior;
+    progress({step,runId,...details});
   }
   try{
     await log("start",{});
@@ -64,67 +77,23 @@ export async function POST(req:Request){
         await log("unsupported_directory_goal",{});
         return problem(422,"INPUT",notice+" Use a district and count, for example “"+example+"”.");
       }
-      await log("directory_plan",{query});
+      await log("directory_plan",{query:enrichPlan(query)});
     }else{
-      await log("plan",{query,metering});
+      await log("plan",{query:query?enrichPlan(query):null,metering});
       if(!query)return problem(422,"INPUT","Try a single district and 1–50 solar installers, for example “"+example+"”.");
+    }
+    const requested=directoryPlan(goal);
+    if(requested && requested.count!==query.count){
+      await log("count_correction",{planned:query.count,requested:requested.count});
+      query={...query,count:requested.count};
     }
     if(!mentionsDistrict(goal,query.district)){
       await log("district_required",{});
       return problem(422,"INPUT","The planned district didn’t match your goal. Please name one district.");
     }
     stage="directory";
-    let [directory,checks]=await Promise.all([review(),latestChecks()]);
-    let steps:Awaited<ReturnType<typeof refresh>>["steps"]=[];
-    if(live==="on"){
-      const prior=await assessments(directory.candidates,checks);
-      const priority=new Map([...prior].map(([id,a])=>[id,a.total]));
-      ({catalog:directory,checks,steps}=await refresh(query,directory,checks,undefined,priority));
-      for(const step of steps)await log("refresh",step);
-      const secondaryUrl=(query.district==="Pune"||query.district==="Nagpur")?secondarySources.msedcl:secondarySources.pmsuryaghar;
-      const secondary=await fetchSecondaryDirectory(secondaryUrl);
-      steps.push(secondary.step);
-      await log("secondary_source",secondary.step);
-      if(secondary.candidates.length){
-        const merged=mergeCandidates(directory.candidates,secondary.candidates);
-        directory={...directory,candidates:merged.candidates,duplicates:directory.duplicates+merged.duplicatesMerged};
-        await save("data","results.json",directory);
-        await log("merge",{duplicatesMerged:merged.duplicatesMerged,added:merged.added});
-      }
-    }
-    if(!directory.candidates.length)throw Error("Empty directory");
-    const localCount=directory.candidates.filter(c=>!c.conflict&&(c.locationHint===query.district||c.addressClues?.district===query.district)).length;
-    if(localCount<query.count){
-      const osm=await scoutOverpass(query.district,query.count-localCount);
-      steps.push(osm.step);
-      await log("overpass_scout",{district:query.district,found:osm.candidates.length});
-      if(osm.candidates.length){
-        const merged=mergeCandidates(directory.candidates,osm.candidates);
-        directory={...directory,candidates:merged.candidates,duplicates:directory.duplicates+merged.duplicatesMerged};
-        await save("data","results.json",directory);
-        await log("merge",{source:"openstreetmap",duplicatesMerged:merged.duplicatesMerged,added:merged.added});
-      }
-    }
-    let discoverySummary="";
-    try{
-      const extra=await enrich(directory.candidates,query,checks,live==="on");
-      checks=extra.checks;
-      steps.push(...extra.steps);
-      const discovered=extra.steps.filter(s=>s.message.includes("Name match")).length;
-      const attempted=extra.steps.filter(s=>s.message.startsWith("TSRE")).length;
-      if(attempted){
-        discoverySummary=discovered+" website matches from "+attempted+" discovery attempts in "+query.district+".";
-        await log("website_discovery",{attempted,discovered});
-      }
-    }catch{
-      steps.push({source:directory.candidates[0].sources[0],message:"Discovery unavailable · showing saved evidence"});
-    }
-    const ratings=await assessments(directory.candidates,checks);
-    const {matches,rows:found}=searchDirectory(directory.candidates,query,checks,ratings);
-    const rows=found.map(c=>({...c,score:ratings.get(c.registration)?.total,status:ratings.get(c.registration)?.status}));
-    await log("score",{assessed:ratings.size,shortlisted:rows.length});
-    await log("search_directory",{query,ids:rows.map(c=>c.registration),matches,returned:rows.length,source:directory.label});
-    return Response.json({runId,model,notice,discoverySummary,query,metering,matches,rows,steps,source:directory.label});
+    const result=await runWorkflow(query,live==="on",log,undefined,!!model);
+    return Response.json({runId,model,notice,metering,...result});
   }catch(e){
     const f=failure(stage,e);
     await log("failed",{stage,reason:f.code}).catch(()=>{});

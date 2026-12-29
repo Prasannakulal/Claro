@@ -10,7 +10,7 @@ export async function learn(provider:Provider,state:State,send=fetch){
   const key=process.env[model.key]?.trim()||"";
   const issue=keyIssue(provider,key);
   if(issue)throw Error(issue);
-  const prompt="Review these tiny test counts for a solar partner signup campaign. Installation teams receive training and EPC firms receive a handover kit. Suggest one specific experiment for the next invitation and one success metric in under 70 words. No causal claims, no contact with opt-outs, no promises. Pending means unknown. "+JSON.stringify(counts);
+  const prompt="Review these tiny test counts for a solar partner signup campaign. Installation teams receive training and EPC firms receive a handover kit. Suggest one specific experiment for the next invitation and one success metric in under 70 words. No causal claims, no contact with opt-outs, no promises. Pending means unknown. "+JSON.stringify({current:counts,previous:state.history?.slice(-3)});
   const res=await send(model.url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(45000),
     headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},
     body:JSON.stringify({model:model.id,messages:[{role:"user",content:prompt}],max_completion_tokens:1400})});

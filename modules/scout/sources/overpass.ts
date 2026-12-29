@@ -1,3 +1,4 @@
+import {relevantMapName,solarTerms} from "./map-filter.ts";
 import { businessHost } from "../domains.ts";
 import type { Candidate } from "../tgredco.ts";
 
@@ -16,7 +17,11 @@ export function parseOverpassElements(elements: OverpassElement[], district: str
   for (const el of elements) {
     const tags = el.tags ?? {};
     const name = (tags.name || tags["name:en"] || "").trim();
-    if (!name || name.length < 3) continue;
+    if (!name || name.length < 3 || /@|\d{8}|https?:/i.test(name)) continue;
+    if(!relevantMapName(name)||tags.leisure||tags.sport||tags.tourism||tags.amenity||
+      /^(?:residential|apartments|hotel|school)$/i.test(tags.building??""))continue;
+    if(tags.power || tags["generator:source"] || tags["plant:source"])continue;
+    if(tags["addr:country"] && !/^(IN|India)$/i.test(tags["addr:country"]))continue;
     const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "");
     if (!key || seen.has(key)) continue;
     seen.add(key);
@@ -63,11 +68,13 @@ export async function scoutOverpass(
 ): Promise<{ candidates: Candidate[]; step: { source: string; message: string } }> {
   const cleanDistrict = district.replace(/["\\]/g, "").trim();
   const query = `[out:json][timeout:12];
-area["name"~"^${cleanDistrict}$",i]->.searchArea;
+area["ISO3166-1"="IN"]["boundary"="administrative"]->.india;
+rel(area.india)["boundary"="administrative"]["name"~"^${cleanDistrict}$",i];
+map_to_area->.searchArea;
 (
-  node["name"~"solar|photovoltaic|renewable",i](area.searchArea);
-  way["name"~"solar|photovoltaic|renewable",i](area.searchArea);
-  node["shop"]["solar"~"yes",i](area.searchArea);
+  node["name"~"${solarTerms}",i](area.searchArea);
+  way["name"~"${solarTerms}",i](area.searchArea);
+  relation["name"~"${solarTerms}",i](area.searchArea);
 );
 out tags ${Math.min(Math.max(limit * 2, 20), 60)};`;
 
@@ -95,7 +102,7 @@ out tags ${Math.min(Math.max(limit * 2, 20), 60)};`;
       step: {
         source: overpassUrl,
         message: candidates.length
-          ? `${candidates.length} solar businesses found via OpenStreetMap for ${district}`
+          ? `${candidates.length} possible solar listings found via OpenStreetMap for ${district}`
           : `No solar businesses tagged on OpenStreetMap for ${district}`,
       },
     };

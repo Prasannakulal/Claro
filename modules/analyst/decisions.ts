@@ -1,4 +1,5 @@
-import {score,type Research} from "./score.ts";
+import {fresh} from "../orchestrator/plan.ts";
+import {independent,score,type Research} from "./score.ts";
 import type {Candidate} from "../scout/tgredco.ts";
 
 export type Decision={
@@ -15,10 +16,19 @@ export function evaluate(c:Candidate,entry?:Entry,check?:Check){
   const last=history.at(-1);
   const valid=last?.name===c.name && c.sources.includes(last.page);
   const original=entry?.name ? entry : undefined;
-  const result=score(c,last?.evidence??original,check);
+  const evidence=last?.evidence??original;
+  let result=score(c,evidence,check);
+  // A complete current observation may replace an expired score, never an
+  // unresolved conflict, rejection or unsupported manual approval.
+  if(evidence&&!fresh(evidence.checked)&&fresh(check?.checked)&&!result.flags.length){
+    const latest=score(c,undefined,check);
+    if(latest.status==="Strong evidence")result=latest;
+  }
   const approved=valid && last?.action==="Approved" && result.status==="Strong evidence";
   const decision=last?(!valid || (last.action==="Approved"&&!approved)?"Review again":last.action):"Pending";
-  return {...result,history,decision,approved};
+  const current=fresh(result.review?.checked??result.live?.checked);
+  const proposed=current && result.status==="Strong evidence" && (approved||decision==="Pending");
+  return {...result,history,decision,approved,proposed,current};
 }
 
 export function decide(c:Candidate,entry:Entry|undefined,check:Check,input:Record<string,unknown>,actor:string):Entry {
@@ -37,6 +47,8 @@ export function decide(c:Candidate,entry:Entry|undefined,check:Check,input:Recor
   if(action==="Approved"){
     if(c.conflict || input.confirmed!==true || (service!=="epc"&&service!=="install"))
       throw new ReviewError("Confirm the registered company and service. Conflicting registrations cannot be approved.");
+    if(!independent(c,url.href))throw new ReviewError("Use a separate business source, not the original listing.");
+    if(!c.directoryPin)throw new ReviewError("The listing has no PIN. Confirm the source address before approval.");
     const {pdfPin,webPin}=input;
     if(typeof pdfPin!=="string"||! /^[1-9]\d{5}$/.test(pdfPin)||pdfPin!==webPin)
       throw new ReviewError("Verify both six-digit PINs. If they differ, choose Needs more research.");

@@ -8,7 +8,7 @@ test("preview search recognizes explicit goals and both supported districts",()=
   assert.equal(configured({GROQ_API_KEY:"test"}),true);
   assert.deepEqual(directoryPlan(example),{district:"Hyderabad",count:10});
   assert.deepEqual(directoryPlan("Show me 5 solar panel installers near Medchal-Malkajgiri."),{district:"Medchal–Malkajgiri",count:5});
-  assert.deepEqual(directoryPlan("Find 10 solar installers in Mangalore"),{district:"Mangalore",count:10});
+  assert.deepEqual(directoryPlan("Find 10 solar installers in Visakhapatnam"),{district:"Visakhapatnam",count:10});
   assert.deepEqual(directoryPlan("Hyderabad"),{district:"Hyderabad",count:20});
 });
 test("directory lookup never widens an ambiguous, invalid or filtered goal",()=>{

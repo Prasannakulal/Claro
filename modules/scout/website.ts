@@ -103,13 +103,21 @@ async function download(url:string, request:typeof fetch) {
   return page;
 }
 
-export async function checkPolicy(rules:Response){
-  if (rules.status !== 404) {
-    if (!rules.ok || !rules.headers.get("content-type")?.includes("text/plain"))
-      throw new Error("Cannot verify robots policy");
-    const policy = (await boundedBytes(rules, 256000)).toString("utf8").replace(/#.*$/gm,"");
-    // Deliberately defer to manual review for any restrictions, even on unrelated paths.
-    if (/^\s*(disallow|crawl-delay|request-rate)\s*:[ \t]*\S/im.test(policy))
+export async function checkPolicy(rules:Response, targetPath = "/"){
+  if (rules.status === 404) return { singlePageOnly: false, disallowed: [] as string[] };
+  if (!rules.ok || !rules.headers.get("content-type")?.includes("text/plain"))
+    throw new Error("Cannot verify robots policy");
+  const policy = (await boundedBytes(rules, 256000)).toString("utf8").replace(/#.*$/gm,"");
+  if (/^\s*request-rate\s*:[ \t]*\S/im.test(policy))
+    throw new Error("Restricted robots policy. Review manually.");
+  const disallowed: string[] = [];
+  for (const m of policy.matchAll(/^\s*disallow\s*:[ \t]*([^\s]+)/gim)) {
+    const p = m[1].trim();
+    if (p === "/" || p === "/*" || targetPath.startsWith(p.replace(/\*.*$/, "")))
       throw new Error("Restricted robots policy. Review manually.");
+    disallowed.push(p.replace(/\*.*$/, ""));
   }
+  const delayMatch = policy.match(/^\s*crawl-delay\s*:[ \t]*(\d+(?:\.\d+)?)/im);
+  const singlePageOnly = !!(delayMatch && Number(delayMatch[1]) > 5);
+  return { singlePageOnly, disallowed };
 }

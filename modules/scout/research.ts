@@ -1,8 +1,9 @@
+import {validateAddressSignals} from "./discovery.ts";
 import {assess} from "../analyst/evidence.ts";
 import {fetchSite,sourcesFor} from "./website.ts";
 import type {Candidate} from "./tgredco.ts";
 
-export type PageFinding={source:string;summary:string;signals:string[]};
+export type PageFinding={source:string;summary:string;quote?:string;signals:string[]};
 export type Clues={domain?:string;pin?:string;plot?:string};
 export const readSite=(id:string,index:number)=>fetchSite(id,fetch,index);
 
@@ -30,7 +31,14 @@ export async function research(c:Candidate,read=readSite,clues:Clues={}) {
     if(/\b(?:founder|director|chairman)\b/i.test(text))signals.push("Leadership details available");
     if(/\bsolar\b/i.test(text) && /\binstallation (?:&|and) commissioning\b/i.test(text))
       signals.push("Check installation and commissioning scope");
-    const page={source,summary:result.summary,signals};
+    if(result.identity){
+      for(const signal of validateAddressSignals(c,text).signals){
+        if(!signals.includes(signal) && !(signal==="Plot matches"&&signals.includes("Plot number matches")))signals.push(signal);
+      }
+    }
+    if(result.direct)signals.push("Direct installation claim");
+    if(result.epc)signals.push("Direct EPC claim");
+    const page={source,summary:result.summary,quote:result.quote,signals};
     pages.push(page);
     // Never combine one entity's identity with another page's installation keywords.
     const weight=result.installationMention?3:result.identity?2:1;
