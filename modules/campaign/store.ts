@@ -12,7 +12,7 @@ export async function eligible(scope?:Shortlist){
   const members:Member[]=[];
   for(const c of selectRows(directory.candidates,scope)){
     const a=scores.get(c.registration)!;
-    if(a.status==="Strong evidence" && (a.service==="install"||a.service==="epc"))
+    if(a.approved && a.status==="Strong evidence" && (a.service==="install"||a.service==="epc"))
       members.push({id:c.registration,name:c.name,segment:a.service});
   }
   return members;

@@ -1,7 +1,7 @@
 import { directory } from "./tgredco.ts";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 
-// Only reviewed targets are eligible. No arbitrary URLs from goal text or page content.
+// Curated sources take precedence over discovery.
 export const targets = new Map([
   ["TSRE180005", "https://aditisolar.in/contact/"],
   ["TSRE180027", "https://www.foursolar.com/"],
@@ -20,6 +20,28 @@ export const targets = new Map([
   ["TSRE180173", "https://jaagruthi.in/contact-us/"],
   ["TSRE180182", "https://www.asthraprojects.com/contact.html"],
 ]);
+
+// Secondary pages use the same allowlist and download policy as the primary page.
+const additional = new Map<string,string[]>([
+  ["TSRE180005", ["https://aditisolar.in/projects-services/solar-epc/"]],
+  ["TSRE180019", ["https://www.buddingleafinfra.com/solar-rooftop/residential.php"]],
+  ["TSRE180023", ["https://www.emugenergy.com/services.html"]],
+  ["TSRE180027", ["https://www.foursolar.com/contact-us/", "https://www.foursolar.com/rooftop-solar/"]],
+  ["TSRE180038", ["https://www.greensecure.in/services"]],
+  ["TSRE180066", ["https://www.scubeenergyinfra.com/services-solar.php"]],
+  ["TSRE180081", ["https://solaridea.com/about.html"]],
+  ["TSRE180088", ["https://www.srisavitrsolar.com/solarplants.html","https://srisavitrsolar.com/about.html"]],
+  ["TSRE180095", ["https://www.sungrace.net/solar-power-plant.php", "https://sungrace.net/company.php?page=company"]],
+  ["TSRE180119", ["https://www.solarbull.in/"]],
+  ["TSRE180165", ["https://freyrenergy.com/hyderabad/"]],
+  ["TSRE180166", ["https://kapilpower.com/index.html"]],
+  ["TSRE180173", ["https://jaagruthi.in/power-team/", "https://jaagruthisolar.com/about", "https://jaagruthisolar.com/services/solar-epc", "https://jaagruthisolar.com/projects"]],
+  ["TSRE180182", ["https://asthraprojects.com/segments/solar.html"]],
+]);
+export function sourcesFor(id:string) {
+  const first=targets.get(id);
+  return first ? [first,...(additional.get(id)??[])] : [];
+}
 
 export function visibleText(html: string) {
   const skip = new Set(["script","style","nav","form","template","svg","noscript","head","iframe"]);
@@ -56,8 +78,8 @@ async function boundedBytes(response: Response, limit: number) {
   return Buffer.concat(chunks);
 }
 
-export async function fetchSite(id: string, request = fetch) {
-  const url = targets.get(id);
+export async function fetchSite(id: string, request = fetch, index=0) {
+  const url = sourcesFor(id)[index];
   if (!url) throw new Error("Unknown site");
   const page = await download(url,request);
   if (!page.headers.get("content-type")?.includes("text/html")) throw new Error("Expected HTML");
@@ -74,7 +96,14 @@ export async function fetchDirectory(request = fetch) {
 async function download(url:string, request:typeof fetch) {
   const get = (link:string) => request(link, {redirect:"error",signal:AbortSignal.timeout(10000),
     headers:{"User-Agent":"SupplierResearchBot/1.0"}});
-  const rules = await get(new URL("/robots.txt",url).href);
+  await checkPolicy(await get(new URL("/robots.txt",url).href));
+  await new Promise(resolve=>setTimeout(resolve,2000));
+  const page = await get(url);
+  if (!page.ok) throw new Error("HTTP " + page.status);
+  return page;
+}
+
+export async function checkPolicy(rules:Response){
   if (rules.status !== 404) {
     if (!rules.ok || !rules.headers.get("content-type")?.includes("text/plain"))
       throw new Error("Cannot verify robots policy");
@@ -83,8 +112,4 @@ async function download(url:string, request:typeof fetch) {
     if (/^\s*(disallow|crawl-delay|request-rate)\s*:[ \t]*\S/im.test(policy))
       throw new Error("Restricted robots policy. Review manually.");
   }
-  await new Promise(resolve=>setTimeout(resolve,2000));
-  const page = await get(url);
-  if (!page.ok) throw new Error("HTTP " + page.status);
-  return page;
 }

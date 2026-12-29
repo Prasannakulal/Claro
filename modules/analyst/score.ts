@@ -1,37 +1,74 @@
+import {sameCompanyName} from "./evidence.ts";
 import type {Candidate} from "../scout/tgredco.ts";
 
 export type Research = {
   registration:string; name:string; page:string; pdfPin:string; webPin:string;
   identity:"legal"|"brand"; service:"install"|"epc"|"unclear";
-  note:string; urls:string[]; checked:string; manualReview:boolean;
+  companySource?:{name:string;url:string};
+  findings?:{source:string;detail:string}[]; note:string; urls:string[]; checked:string; manualReview:boolean;
 };
-type Check = {name:string; summary:string; source?:string; kind?:string; checked?:string};
+type Check = {matchedPin?:string;addressMatch?:"exact"|"partial"|"mismatch"|"unconfirmed";discovery?:string;pages?:import("../scout/research.ts").PageFinding[];name:string; summary:string; source?:string; kind?:string; checked?:string};
 export function score(c:Candidate, record?:Research, check?:Check) {
   const match=record && record.registration===c.registration && record.name===c.name &&
     c.sources.includes(record.page) && record.urls.length && record.urls.every(u=>/^https:\/\//.test(u));
   const review=match ? record : undefined;
   const live=check?.name===c.name && check.kind==="Website" && check.source?.startsWith("https://") ? check : undefined;
-  const reasons:{points:number;label:string}[]=[];
-  const add=(points:number,label:string)=>reasons.push({points,label});
+  const reasons:{points:number;label:string;detail?:string}[]=[];
+  const add=(points:number,label:string,detail?:string)=>reasons.push({points,label,detail});
   const flags:string[]=[];
   if(c.conflict) flags.push("Conflicting names under this registration");
   if(record && !match) flags.push("Saved evidence no longer matches this directory row");
   if(live?.summary==="Name mismatch or missing") flags.push("Recent site check could not match the name");
+  if(!review && (live?.addressMatch==="mismatch" || live?.pages?.some(p=>p.signals.includes("PIN differs"))))
+    flags.push("Website postal code differs from directory. Confirm office location");
   if(review?.manualReview) flags.push("Check the identity or office details in the notes");
-  add(c.conflict?0:20,"Directory registration");
-  const identity=review?.identity || (live?.summary.startsWith("Name match") ? "legal" : undefined);
-  add(identity==="legal"?25:identity==="brand"?10:0,identity==="legal"?"Company name match":identity==="brand"?"Brand match only":"Identity unconfirmed");
-  const pin=review?.pdfPin && review.webPin;
-  const same=!!pin && review?.pdfPin===review?.webPin;
+  const dirParts=[
+    c.registration,
+    c.addressClues?.district||c.locationHint,
+    c.directoryPin?`PIN ${c.directoryPin}`:undefined,
+    c.addressClues?.plot?`Plot ${c.addressClues.plot}`:undefined,
+    c.addressClues?.locality,
+    `${c.sources.length} source${c.sources.length===1?"":"s"}`
+  ].filter(Boolean);
+  add(c.conflict?0:20,"Directory registration",c.conflict?"Conflicting names under this registration":`Verified: ${dirParts.join(" · ")}`);
+  const source=review?.companySource;
+  const verified=source && review?.urls.includes(source.url) && sameCompanyName(c.name,source.name);
+  const identity=source ? (verified?"legal":"brand") : review?.identity || (live?.summary.startsWith("Name match") ? "legal" : undefined);
+  const idHost=source?.url ? URL.parse(source.url)?.hostname : live?.source ? URL.parse(live.source)?.hostname : review?.urls[0] ? URL.parse(review.urls[0])?.hostname : undefined;
+  const idDetail=identity==="legal"
+    ? `Verified: "${c.name}"${idHost?` on ${idHost}`:""}${c.businessDomain?` · domain ${c.businessDomain}`:""}`
+    : identity==="brand"
+    ? `Partial: Brand name matched${idHost?` on ${idHost}`:""}; legal entity unconfirmed`
+    : "Unverified: Company name not yet confirmed on an external site";
+  add(identity==="legal"?25:identity==="brand"?10:0,identity==="legal"?"Company name match":identity==="brand"?"Brand match only":"Identity unconfirmed",idDetail);
+  const directoryPin=c.directoryPin||review?.pdfPin;
+  if(c.directoryPin && review?.pdfPin && c.directoryPin!==review.pdfPin)flags.push("Directory PIN changed. Recheck the address");
+  const webPin=review?.webPin||live?.matchedPin;
+  const pin=directoryPin && webPin;
+  const same=!!pin && directoryPin===webPin;
   if(pin && !same) flags.push("Postal codes differ. Confirm office location");
-  add(same?20:0,same?"Postal code match":"No matching postal codes");
+  const extraAddr=live?.pages?.flatMap(p=>p.signals).filter(s=>["Plot matches","Locality matches","District matches","GSTIN published"].includes(s)) ?? [];
+  const addrUnique=[...new Set(extraAddr)];
+  const pinDetail=same
+    ? `Verified: Directory PIN ${directoryPin} = Website PIN ${webPin}${addrUnique.length?` · ${addrUnique.join(", ")}`:""}`
+    : pin
+    ? `Mismatch: Directory PIN ${directoryPin} ≠ Website PIN ${webPin}`
+    : `Unverified: Directory PIN ${directoryPin||"missing"} · Website PIN ${webPin||"missing"}`;
+  add(same?20:0,same?"Postal code match":pin?"Postal codes differ":!directoryPin?"Directory PIN missing":"Website PIN missing",pinDetail);
   const service=review?.service || (live?.summary==="Name match · installation mentioned"?"mention":"unclear");
+  const svcDetail=service==="install"
+    ? `Verified: Solar installation scope${idHost?` (${idHost})`:""}`
+    : service==="epc"
+    ? `Verified: Solar EPC scope${idHost?` (${idHost})`:""}`
+    : service==="mention"
+    ? `Partial: Installation keywords found${idHost?` on ${idHost}`:""}; scope needs review`
+    : "Unverified: No confirmed solar installation or EPC evidence";
   add(service==="install"?35:service==="epc"?25:service==="mention"?10:0,
-    service==="install"?"Installation described":service==="epc"?"Solar EPC described":service==="mention"?"Installation keyword only":"Installation unconfirmed");
+    service==="install"?"Installation described":service==="epc"?"Solar EPC described":service==="mention"?"Installation keyword only":"Installation unconfirmed",svcDetail);
   const raw=reasons.reduce((sum,r)=>sum+r.points,0);
   const total=c.conflict?0:flags.length?Math.min(raw,49):raw;
   if(total<raw) add(total-raw,c.conflict?"Registration conflict":"Review cap");
-  const status=flags.length?"Needs review":total>=85 && same && service!=="unclear"?"Strong evidence":"Not enough evidence";
+  const status=flags.length?"Needs review":total>=85 && identity==="legal" && same && service!=="unclear"?"Strong evidence":"Not enough evidence";
   return {total,status,flags,reasons,review,identity,service,same,live};
 }
 export type Assessment = ReturnType<typeof score>;

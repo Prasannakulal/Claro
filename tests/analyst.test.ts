@@ -11,8 +11,11 @@ test("directory alone is insufficient",()=>{
   assert.equal(score(c).status,"Not enough evidence");
 });
 test("complete matching evidence earns 100",()=>{
-  assert.equal(score(c,record).total,100);
-  assert.equal(score(c,record).status,"Strong evidence");
+  const result=score(c,record);
+  assert.equal(result.total,100);
+  assert.equal(result.status,"Strong evidence");
+  assert.match(result.reasons[0].detail??"",/Verified:.*TSRE100000/);
+  assert.match(result.reasons[2].detail??"",/500001 = Website PIN 500001/);
 });
 test("postal differences cap trust and mandatory review applies",()=>{
   const result=score(c,{...record,webPin:"500002"});
@@ -39,4 +42,25 @@ test("advisor receives no scraped text and rejects an unexpected action",async()
     });
     assert.equal(!!res.suggestions,action==="capacity");
   }
+});
+test("a shared brand and PIN alone cannot qualify an installer for outreach",()=>{
+  assert.equal(score(c,{...record,identity:"brand"}).status,"Not enough evidence");
+});
+test("reviewed source names correct stale brand labels without inventing a PIN",()=>{
+  const row={...c,name:"Fixture Power and Infra Pvt Ltd"};
+  const data={...record,name:row.name,pdfPin:"",identity:"brand" as const,
+    companySource:{name:"Fixture Power & Infra (P) Ltd.",url:record.urls[0]}};
+  assert.equal(score(row,data).total,80);
+  assert.equal(score(row,data).identity,"legal");
+  assert.equal(score(row,{...data,companySource:{...data.companySource,name:"Fixture Power"}}).identity,"brand");
+  assert.equal(score({...row,directoryPin:"500001"},data).total,100);
+  assert.equal(score({...row,directoryPin:"500002"},data).status,"Needs review");
+});
+test("live website address mismatch flags Needs review and caps score",()=>{
+  const result=score({...c,directoryPin:"500001"},undefined,{
+    name:c.name,kind:"Website",source:"https://example.org",summary:"Name match · installation mentioned",
+    addressMatch:"mismatch",pages:[{source:"https://example.org",summary:"Name match",signals:["PIN differs"]}]
+  });
+  assert.equal(result.total,49);
+  assert.equal(result.status,"Needs review");
 });

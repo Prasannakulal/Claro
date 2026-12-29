@@ -24,7 +24,7 @@ export async function review() {
   }
 }
 
-type Check = {registration:string; name:string; source:string; kind:string; summary:string; checked:string};
+type Check = {matchedPin?:string;discovery?:string;pages?:import("./research.ts").PageFinding[];registration:string; name:string; source:string; kind:string; summary:string; checked:string};
 export async function latestChecks() {
   try {
     const checks: Check[] = JSON.parse(await readData("checks"));

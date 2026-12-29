@@ -42,8 +42,8 @@ test("website checks respect the count and concurrency limit, preserving order",
   t.after(()=>rm(folder,{recursive:true}));
   let active=0,peak=0;
   const calls:string[]=[];
-  const result=await refresh({...query,count:5},current,new Map(),{folder,pdf:async()=>pages,site:async id=>{
-    calls.push(id);
+  const result=await refresh({...query,count:5},current,new Map(),{folder,pdf:async()=>pages,site:async (id,index)=>{
+    if(index===0)calls.push(id);
     peak=Math.max(peak,++active);
     await new Promise(resolve=>setTimeout(resolve,calls.length===1?10:1));
     active--;
@@ -53,4 +53,19 @@ test("website checks respect the count and concurrency limit, preserving order",
   assert.equal(calls.length,5);
   assert.equal(result.checks.size,5);
   assert.deepEqual(result.steps.slice(1).map(s=>s.source),calls.map(id=>result.checks.get(id)?.source));
+});
+test("prioritize shortlisted suppliers and report partial evidence without saving contact text",async t=>{
+  const folder=await mkdtemp(join(tmpdir(),"scout-"));
+  t.after(()=>rm(folder,{recursive:true}));
+  const id="TSRE180027";
+  const pdf=[...pages,{page:2,text:id+"\nFixture Solar 27\nPlot 122 Hyderabad 500032\ninfo@example.org"}];
+  const result=await refresh({...query,count:1},current,new Map(),{folder,pdf:async()=>pdf,
+    site:async (key,index)=>{
+      assert.equal(key,id);
+      if(index===0) throw Error("unavailable");
+      return "Fixture Solar 27\nPlot 122 Hyderabad 500032\nservice@example.org";
+    }},new Map([[id,100]]));
+  assert.match(result.steps[1].message,/2\/3 pages read · some pages unavailable/);
+  assert.equal(result.checks.get(id)?.pages?.[1].signals.length,3);
+  assert.doesNotMatch(await readFile(join(folder,"checks.json"),"utf8"),/example.org|500032/);
 });

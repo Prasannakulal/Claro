@@ -1,4 +1,4 @@
-import {keyIssue,mentionsDistrict,type Plan} from "../ai/planner.ts";
+import {districts,keyIssue,mentionsDistrict,type District,type Plan} from "../ai/planner.ts";
 import {outage} from "../ai/fallback.ts";
 
 export const example="Find 10 solar installers in Hyderabad";
@@ -7,19 +7,52 @@ export function configured(env:Record<string,string|undefined>=process.env){
 }
 
 // Deliberately narrow. Never drop a location, exclusion, or extra filter to force a match.
+const districtAliases: [RegExp, District][] = [
+  [/^hyderabad$/i, "Hyderabad"],
+  [/^(?:medchal(?:[ –-]+malkajgiri)?|malkajgiri)$/i, "Medchal–Malkajgiri"],
+  [/^warangal$/i, "Warangal"],
+  [/^han(?:u|a)makonda$/i, "Hanumakonda"],
+  [/^ranga\s*reddy$/i, "Ranga Reddy"],
+  [/^sangareddy$/i, "Sangareddy"],
+  [/^karimnagar$/i, "Karimnagar"],
+  [/^nizamabad$/i, "Nizamabad"],
+  [/^khammam$/i, "Khammam"],
+  [/^nalgonda$/i, "Nalgonda"],
+  [/^mahab?ubnagar$/i, "Mahabubnagar"],
+  [/^siddipet$/i, "Siddipet"],
+  [/^suryapet$/i, "Suryapet"],
+  [/^pune$/i, "Pune"],
+  [/^nagpur$/i, "Nagpur"],
+  [/^nashik$/i, "Nashik"],
+  [/^thane$/i, "Thane"],
+  [/^aurangabad$/i, "Aurangabad"],
+  [/^(?:visakhapatnam|vizag)$/i, "Visakhapatnam"],
+  [/^vijayawada$/i, "Vijayawada"],
+  [/^guntur$/i, "Guntur"],
+  [/^tirupati$/i, "Tirupati"],
+  [/^indore$/i, "Indore"],
+  [/^bhopal$/i, "Bhopal"],
+  [/^jabalpur$/i, "Jabalpur"],
+  [/^(?:mangalore|mangaluru)$/i, "Mangalore"],
+  [/^(?:bengaluru|bangalore)$/i, "Bengaluru"],
+];
+
 export function directoryPlan(goal:string):Plan|null{
   const text=goal.normalize("NFKC").trim().replace(/\s+/g," ");
-  const match=/^(?:(?:find|show(?: me)?|list|get) )?(?:(\d{1,2}) )?(?:solar (?:panel )?installers? (?:in|near|around) )?(hyderabad|medchal(?:[ –-]+malkajgiri)?|malkajgiri)[.?!]?$/i.exec(text);
+  const match=/^(?:(?:find|show(?: me)?|list|get) )?(?:(\d{1,2}) )?(?:solar (?:panel )?installers? (?:in|near|around) )?([a-z][a-z –-]{2,40})[.?!]?$/i.exec(text);
   if(!match)return null;
   const count=Number(match[1]??20);
   if(count<1||count>50)return null;
-  return {district:match[2].toLowerCase()==="hyderabad"?"Hyderabad":"Medchal–Malkajgiri",count};
+  const raw=match[2].trim();
+  const found=districtAliases.find(([re])=>re.test(raw));
+  if(!found)return null;
+  return {district:found[1],count};
 }
 
 export function goalIssue(goal:string){
   if(!goal.trim()||goal.length>500)return "Enter a search goal of 1–500 characters.";
-  if(!mentionsDistrict(goal,"Hyderabad")&&!mentionsDistrict(goal,"Medchal–Malkajgiri"))
-    return "Include a supported district in your search. Choose Hyderabad or Medchal–Malkajgiri.";
+  if(!districts.some(d=>mentionsDistrict(goal,d)))
+    return "Include a supported district in your search (e.g. Hyderabad, Medchal–Malkajgiri, Warangal, Ranga Reddy, Pune).";
   const count=goal.trim().match(/^(?:(?:find|list|show(?: me)?|get)\s+)?([+-]?\d+(?:\.\d+)?)\s+(?:solar|installers?)/i);
   if(count&&(!Number.isInteger(Number(count[1]))||Number(count[1])<1||Number(count[1])>50))
     return "Request between 1 and 50 installers in one search.";

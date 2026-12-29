@@ -1,7 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import { review } from "../modules/scout/review.ts";
-import { targets, fetchSite } from "../modules/scout/website.ts";
+import { targets } from "../modules/scout/website.ts";
+import {research} from "../modules/scout/research.ts";
+import {latestChecks} from "../modules/scout/review.ts";
 import { assess } from "../modules/analyst/evidence.ts";
 
 const mode = process.argv[2];
@@ -21,27 +23,26 @@ db.exec("BEGIN; DELETE FROM suppliers");
 for (const c of candidates) insert.run(c.registration,c.name,c.locationHint,JSON.stringify(c.sources));
 db.exec("COMMIT");
 const save = db.prepare("INSERT INTO checks VALUES (?,?,?,?,?,?)");
-const output = [];
+const checks=await latestChecks();
+let updated=0;
 for (const c of candidates) {
   const source = targets.get(c.registration);
   if (!source || c.conflict || (mode==="--excerpts"&&!excerpts[c.registration])) continue;
   const started = Date.now();
-  let summary: string;
-  try {
-    const text = mode === "--live" ? await fetchSite(c.registration) : excerpts[c.registration];
-    if (!text) throw new Error("No excerpt available");
-    summary = assess(c.name,text).summary;
-  } catch (error) {
-    summary = "Check failed";
-    console.error(c.registration, (error as Error).message);
-  }
   const checked = new Date().toISOString();
-  const kind = mode === "--live" ? "Website" : "Website excerpt";
-  save.run(c.registration,checked,source,kind,summary,Date.now()-started);
-  output.push({ registration:c.registration, name:c.name, source, kind, summary, checked });
+  const result=mode==="--live" ? await research(c) : {
+    registration:c.registration,name:c.name,source,kind:"Website excerpt",
+    summary:assess(c.name,excerpts[c.registration]).summary,checked
+  };
+  const summary=result?.summary??"Check failed";
+  save.run(c.registration,checked,result?.source??source,result?.kind??"Website",summary,Date.now()-started);
+  if(result && (mode==="--live" || checks.get(c.registration)?.kind!=="Website")){
+    checks.set(c.registration,result);
+    updated++;
+  }
   console.log(c.registration,summary);
 }
 db.close();
-await writeFile("data/checks.tmp",JSON.stringify(output,null,2));
+await writeFile("data/checks.tmp",JSON.stringify([...checks.values()],null,2));
 await rename("data/checks.tmp","data/checks.json");
-console.log(candidates.length,"suppliers stored,",output.length,"checks. AI cost ₹0 (rules only).");
+console.log(candidates.length,"suppliers stored,",updated,"checks updated. AI cost ₹0 (rules only).");

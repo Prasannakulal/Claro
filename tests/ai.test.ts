@@ -56,4 +56,7 @@ test("reject guessed districts before running Scout, including the near-me regre
   assert.equal(mentionsDistrict("Find installers in Hyderabad","Medchal–Malkajgiri"),false);
   assert.equal(mentionsDistrict("Find installers in MEDCHAL-MALKAJGIRI","Medchal–Malkajgiri"),true);
   assert.equal(mentionsDistrict("హైదరాబాద్‌లో ఐదుగురు సోలార్ ఇన్‌స్టాలర్లను కనుగొనండి","Hyderabad"),true);
+  assert.equal(mentionsDistrict("Find 20 solar installers near Warangal","Warangal"),true);
+  const wData = parseDirectory([{page:1,text:"TSRE180999\nKakatiya Solar\nPlot 42, Warangal - 506001"}]);
+  assert.equal(searchDirectory(wData.candidates,{district:"Warangal",count:10},new Map()).rows.length,1);
 });

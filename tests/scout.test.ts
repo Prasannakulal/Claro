@@ -38,3 +38,19 @@ test("scheme rows and publisher footer never supply another business's location"
   assert.ok(r.candidates.every(c=>c.locationHint==="Check district"));
   assert.match(r.issues[0],/scheme/);
 });
+test("retain wrapped company names and avoid assigning ambiguous PINs",()=>{
+ const parsed=parseDirectory([{page:1,text:"TSRE180001\nExample\nEnergy Pvt Ltd. # 1st Floor\nHyderabad 500 081\nTSRE180002\nExample Solar\nDistributors,\nHyderabad 500012 or 500034"}]);
+ assert.equal(parsed.candidates[0].name,"Example Energy Pvt Ltd.");
+ assert.equal(parsed.candidates[0].directoryPin,"500081");
+ assert.equal(parsed.candidates[1].name,"Example Solar Distributors");
+ assert.equal(parsed.candidates[1].directoryPin,undefined);
+});
+test("extracts dynamic district and non-personal address clues",()=>{
+ const parsed=parseDirectory([{page:1,text:"TSRE180999\nKakatiya Solar Works\nPlot No. 42, Hanamkonda, Warangal - 506001\n9876543210 owner@kakatiyasolar.in"}]);
+ const c=parsed.candidates[0];
+ assert.equal(c.addressClues?.district,"Hanumakonda");
+ assert.equal(c.addressClues?.plot,"42");
+ assert.equal(c.directoryPin,"506001");
+ assert.equal(c.businessDomain,"kakatiyasolar.in");
+ assert.doesNotMatch(JSON.stringify(c),/9876543210|owner@/);
+});

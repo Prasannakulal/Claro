@@ -18,9 +18,10 @@ export default async function Campaign({searchParams}:{searchParams:Promise<{run
     saved.version?saved:{...saved,audience};
   return <><Header active="Campaign" run={scope?.runId}/>
     <main><h1>Campaign review</h1>
-      <p>Only strong matches qualify. Approval creates tester links and sends no messages.</p>
+      <p>Only suppliers approved in Analyst with strong evidence qualify. Approval creates tester links and sends no messages.</p>
       {scope&&<p>{scope.query.district} · {audience.length} eligible out of {scope.ids.length} shortlisted.</p>}
-      {scope&&!audience.length&&switching?<p>No strong matches in this search. <a href="/">Return to Scout</a></p>:
+      {!audience.length&&<p>No approved suppliers qualify yet. <a href={run?"/analyst?run="+run:"/analyst"}>Review suppliers in Analyst</a></p>}
+      {(!audience.length&&(switching||!saved.version))?null:
         <Editor aiEnabled={configured()} key={run} initial={state} eligible={audience} switching={switching}/>}
     </main></>;
 }
