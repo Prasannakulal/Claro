@@ -5,7 +5,6 @@ import Goal from "./Goal";
 import Directory from "./Directory";
 import {review,latestChecks} from "../modules/scout/review";
 import {assessments} from "../modules/analyst/store";
-import {directory} from "../modules/scout/tgredco";
 export const dynamic="force-dynamic";
 export default async function Home({searchParams}:{searchParams:Promise<{q?:string}>}){
   await requireReviewer();
@@ -19,9 +18,5 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
 
     <Goal aiEnabled={configured()}/>
     <Directory rows={rows} initial={String((await searchParams).q??"")}/>
-    <details className="footnote"><summary>Directory source and import details</summary>
-      <p><a href={directory} target="_blank" rel="noreferrer">{result.label} ↗</a> · {result.duplicates} duplicates merged · {result.issues.length} import issues</p>
-      <div className="scroll">{result.issues.map((issue,i)=><div key={i}>{issue}</div>)}</div>
-    </details>
   </main></>
 }

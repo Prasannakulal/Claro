@@ -2,7 +2,6 @@
 import {sourceLabel} from "../modules/scout/source-label";
 import {searchResponse} from "../modules/orchestrator/progress";
 import {Icon} from "./UI";
-import Solar from "./Solar";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Candidate } from "../modules/scout/tgredco";
@@ -21,7 +20,6 @@ export default function Goal({aiEnabled}:{aiEnabled:boolean}) {
   return <div className="discovery"><div className="hero">
       <div><h1>Find solar installers<br/>in your district.</h1>
       <p>“Near” means the listed district or a labelled service zone. Scores reflect available evidence. Confirm service area and reliability before approval.</p></div>
-      <Solar/>
     </div>
     <div className="prompt">
     <form id="scout-form" onSubmit={async event=>{
