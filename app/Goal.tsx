@@ -7,8 +7,7 @@ import { useState } from "react";
 import type { Candidate } from "../modules/scout/tgredco";
 import type { Plan } from "../modules/ai/planner";
 
-type Result = {suggestions?:Record<string,string>;verified:number;shortfall:number;campaign?:string;ready?:boolean;runId:string;discoverySummary?:string;steps:{source:string;message:string}[];model?:string;notice:string;query:Plan;source:string;matches:number;rows:(Candidate & {website?:string;score:number;proposed:boolean;decision:string})[];
-  metering:null|{input:number;output:number;estimatedUSD:number}};
+type Result = {suggestions?:Record<string,string>;verified:number;shortfall:number;campaign?:string;ready?:boolean;runId:string;discoverySummary?:string;steps:{source:string;message:string}[];model?:string;notice:string;query:Plan;source:string;matches:number;rows:(Candidate & {website?:string;score:number;proposed:boolean;decision:string})[]};
 
 export default function Goal({aiEnabled}:{aiEnabled:boolean}) {
   const router=useRouter();
@@ -79,8 +78,7 @@ export default function Goal({aiEnabled}:{aiEnabled:boolean}) {
         {result.rows.some(c=>c.serviceZone)&&<p>MSEDCL lists historical service zones. Check each agency’s current location and installation services before approval.</p>}
         {!result.verified&&<p>No draft prepared. Check the sources and resolve missing evidence before including suppliers.</p>}
         {result.steps.some(step=>/unavailable|incomplete|restricted/i.test(step.message))&&<p>Some sources could not be refreshed. Check search details for saved evidence.</p>}
-        <details><summary>Search details</summary><p>{result.source} · {result.matches} location matches · {result.model??"Directory search"}
-          {result.metering ? " · "+result.metering.input+" input / "+result.metering.output+" output tokens · estimated $"+result.metering.estimatedUSD.toFixed(6) : result.model?" · usage unavailable":""}</p>
+        <details><summary>Search details</summary><p>{result.source} · {result.matches} location matches · {result.model??"Directory search"}</p>
         {result.steps.map((step,i)=><p key={step.source+i}><a href={step.source} target="_blank" rel="noreferrer">{new URL(step.source).hostname}</a> · {step.message}</p>)}
         </details><ol>{result.rows.map(c=>{
           const inspect="/analyst?run="+result.runId+"&q="+c.registration;

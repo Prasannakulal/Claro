@@ -16,7 +16,7 @@ export default function Advice({ids,run}:{ids:string[];run?:string}){
         if(!res.ok)setMessage(data.error);
         else{
           setTips(data.suggestions);
-          setMessage(data.model+" · "+(data.metering?"Estimated cost $"+data.metering.estimatedUSD.toFixed(6):"Usage unavailable"));
+          setMessage("Suggested checks are ready.");
         }
       }catch{setMessage("Could not reach the analyst.")}
       finally{setBusy(false)}
