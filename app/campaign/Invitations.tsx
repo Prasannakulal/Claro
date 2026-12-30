@@ -1,4 +1,5 @@
 "use client";
+import {Icon} from "../UI";
 import {useState} from "react";
 import {titles,type State} from "../../modules/campaign/rules";
 
@@ -27,21 +28,31 @@ export default function Invitations({state,disabled}:{state:State;disabled:boole
     finally{setBusy(false)}
   }
   return <>
-    <p>Use one private link per consenting tester. Local links only work on this device. Share hosted links only with yourself and up to four consenting testers.</p>
-    <fieldset disabled={busy||disabled} onChange={()=>{setNotice("");setManual("")}}>
-      <legend>Approved message</legend>
-      <label>Language <select value={language} onChange={e=>setLanguage(e.target.value)}>
-        <option value="en">English</option><option value="te">తెలుగు</option></select></label>{" "}
-      <label>Message <select value={follow?"follow":"first"} onChange={e=>setFollow(e.target.value==="follow")}>
-        <option value="first">Invitation</option><option value="follow">Follow-up</option></select></label>
-      {state.invites?.map((i,n)=><p key={i.token}>
-        <a target="_blank" rel="noreferrer" href={"/join/"+i.token}>Tester {n+1} · {titles[i.segment]} ↗</a>
-        {" · "}{i.status==="Ignored"?"Opted out":i.status}{" "}
+    <fieldset className="invite-list" aria-label="Approved message" disabled={busy||disabled} onChange={()=>{setNotice("");setManual("")}}>
+      <div className="invite-header">
+        <h2>Tester invitations</h2>
+        <div className="invite-options">
+          <label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>
+            <option value="en">English</option><option value="te">తెలుగు</option>
+          </select></label>
+          <label>Message<select value={follow?"follow":"first"} onChange={e=>setFollow(e.target.value==="follow")}>
+            <option value="first">Invitation</option><option value="follow">Follow-up</option>
+          </select></label>
+        </div>
+      </div>
+      <p>Use one private link per person. Local links work only on this device. Share hosted links only with yourself and up to four consenting testers.</p>
+      <div className="invite-row invite-labels" aria-hidden="true">
+        <span>Tester</span><span>Group</span><span>Status</span><span>Approved message</span>
+      </div>
+      {state.invites?.map((i,n)=><div className="invite-row" key={i.token}>
+        <a target="_blank" rel="noreferrer" href={"/join/"+i.token}>Tester {n+1} <Icon name="External" size={15}/></a>
+        <span className="invite-group">{titles[i.segment]}</span>
+        <span className={"badge"+(i.status==="Joined"?" good":"")}>{i.status==="Ignored"?"Opted out":i.status}</span>
         {(i.status==="Pending"||i.status==="Opened")&&<button type="button" className="secondary"
-          onClick={()=>copy(i.token,n+1)}>Copy with link</button>}
-      </p>)}
+          aria-label={`Copy with link for tester ${n+1}`} onClick={()=>copy(i.token,n+1)}>Copy with link</button>}
+      </div>)}
     </fieldset>
-    <p role="status">{notice}</p>
+    <p className="invite-notice" role="status">{notice}</p>
     {manual&&<textarea readOnly aria-label="Approved message with private link" rows={7} style={{width:"100%"}} onFocus={e=>e.target.select()} value={manual}/>}
   </>;
 }

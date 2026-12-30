@@ -22,7 +22,7 @@ export default async function Evaluation(){
       </svg><div><small>Review target</small><h3>{grades.size} <em>/ 25</em></h3></div></div>
       <div><small>Correct answers</small><h3>{correct} <em>/ {grades.size}</em></h3></div>
       <div><small>Accuracy</small><h3>{accuracy===null?"—":(100*accuracy).toFixed(1)+"%"}</h3></div>
-      <div><small>Estimated spend</small><h3>{total.calls>total.unknown?"$"+total.usd.toFixed(5):"—"}</h3></div>
+      <div><small>Distinct prompts</small><h3>{distinct}</h3></div>
     </section>
     <p>{outputs.size} outputs across {distinct} distinct prompts. Grade each response on its own merits.</p>
     <Report graded={grades.size} correct={correct} leads={leads.length} perLead={money(perLead)}
@@ -30,11 +30,11 @@ export default async function Evaluation(){
       distinct={new Set([...grades.keys()].map(id=>JSON.stringify([outputs.get(id)?.task,outputs.get(id)?.prompt]))).size}
       mistakes={[...grades.values()].filter(g=>!g.correct).map(g=>({id:g.id,task:outputs.get(g.id)!.task,note:g.note}))}/>
     {outputs.size?<Queue items={[...outputs.values()].map(o=>({...o,grade:grades.get(o.id)}))}/>:<article className="empty">No model responses available yet.</article>}
-    <details className="footnote"><summary>Usage and cost breakdown</summary>
-      <article className="scroll"><table><thead><tr><th>Model</th><th>Responses</th><th>Input tokens</th><th>Output tokens</th><th>Missing usage</th><th>Known cost</th></tr></thead>
-      <tbody>{[...models,["All models",total] as const].map(([name,row])=><tr key={name}><td>{name}</td><td>{row.calls}</td><td>{row.input}</td><td>{row.output}</td><td>{row.unknown}</td><td>{money(row.calls>row.unknown?row.usd:null)}</td></tr>)}</tbody></table></article>
-      <p>Estimated operating cost per eligible supplier <strong>{money(perLead)}</strong> · {leads.length} eligible suppliers · {operations.calls} app responses. Excludes evaluations and connectivity checks.</p>
-      <p>Based on usage recorded here. Unmetered calls are excluded. {failures} error events recorded.</p>
+    <details className="footnote"><summary>Model usage</summary>
+      <article className="scroll"><table><thead><tr><th>Model</th><th>Responses</th><th>Input tokens</th><th>Output tokens</th><th>Missing usage</th></tr></thead>
+      <tbody>{[...models,["All models",total] as const].map(([name,row])=><tr key={name}><td>{name}</td><td>{row.calls}</td><td>{row.input}</td><td>{row.output}</td><td>{row.unknown}</td></tr>)}</tbody></table></article>
+      <p>{operations.calls} app responses. Excludes evaluations and connectivity checks.</p>
+      <p>Based on usage recorded here. {failures} error events recorded.</p>
     </details>
   </main></>;
 }

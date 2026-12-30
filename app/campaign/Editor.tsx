@@ -32,12 +32,12 @@ export default function Editor({initial,eligible,switching,aiEnabled}:{aiEnabled
         setState({...state,invites:data.invites});setAdvice("");setNotice("Responses refreshed.");return;
       }
       if(action==="learn"){
-        setAdvice(data.advice);setNotice(data.model+" · "+(data.usage?"Estimated cost $"+data.usage.estimatedUSD.toFixed(6):"Suggestion ready"));
+        setAdvice(data.advice);setNotice("Suggestion ready.");
         return;
       }
       setAdvice("");
       setSelected(data.state.audience.map((m:Member)=>m.id));setState(data.state);setDraft(data.state.draft);setPreview(action==="generate"||action==="approve");
-      setNotice(data.warning||data.state.status+" recorded."+ (data.usage?" Estimated cost $"+data.usage.estimatedUSD.toFixed(6):""));
+      setNotice(data.warning||data.state.status+" recorded.");
     }catch{setNotice("Unable to reach the server. Reload to check the saved version.")}
     finally{setBusy(false)}
   }
@@ -77,22 +77,37 @@ export default function Editor({initial,eligible,switching,aiEnabled}:{aiEnabled
           {fields.map(f=><label key={f}>{labels[f]}<textarea maxLength={500} rows={f==="angle"?2:4} value={offer[f]} onChange={e=>edit(s,{[f]:e.target.value})}/></label>)}</fieldset>}
       </article>
     })}</div>
-    {state.status==="Approved"&&<article className="evidence">
-      <h3>Tester invitations for the saved approval</h3>
-      <p>Share only with consenting testers. Replacing or rejecting this campaign clears responses and disables links.</p>
-      <Invitations key={state.invites?.map(i=>i.status).join()} state={state} disabled={busy}/>
-      <h3>Feedback for the next draft</h3>
-      <p>Refresh after testers respond. New AI drafts use aggregate results from up to three campaigns.</p>
-      <button className="secondary" disabled={busy} onClick={()=>run("feedback")}>Refresh responses</button>
-      {outcomes(state).map(c=><p key={c.segment}>{titles[c.segment]} · {c.joined} joined · {c.openedOnly} opened only · {c.optedOut} opted out · {c.pending} pending</p>)}
-      {aiEnabled&&<button disabled={busy||!state.invites?.some(i=>i.status!=="Pending")} onClick={()=>run("learn")}>Suggest an experiment</button>}
-      {advice&&<p aria-live="polite">{advice}</p>}
-    </article>}
+    {state.status==="Approved"&&<>
+      <article className="evidence tester-panel">
+        <Invitations key={state.invites?.map(i=>i.status).join()} state={state} disabled={busy}/>
+        <small>Replacing or rejecting this campaign disables the links and clears individual responses.</small>
+      </article>
+      <article className="evidence tester-panel">
+        <div className="invite-header">
+          <h2>Tester feedback</h2>
+          <button className="secondary" disabled={busy} onClick={()=>run("feedback")}>Refresh responses</button>
+        </div>
+        <p>New AI drafts use combined results from up to three campaigns.</p>
+        <div className="response-groups">
+          {outcomes(state).map(c=><div key={c.segment}>
+            <h3>{titles[c.segment]}</h3>
+            <dl>
+              <div><dt>Joined</dt><dd>{c.joined}</dd></div>
+              <div><dt>Opened only</dt><dd>{c.openedOnly}</dd></div>
+              <div><dt>Opted out</dt><dd>{c.optedOut}</dd></div>
+              <div><dt>Pending</dt><dd>{c.pending}</dd></div>
+            </dl>
+          </div>)}
+        </div>
+        {aiEnabled&&<button disabled={busy||!state.invites?.some(i=>i.status!=="Pending")} onClick={()=>run("learn")}>Suggest an experiment</button>}
+        {advice&&<p aria-live="polite">{advice}</p>}
+      </article>
+    </>}
     {!!state.history?.length&&<details className="footnote"><summary>Previous tester results</summary>
       {state.history.map(h=><div key={h.version}><strong>Version {h.version} · {h.updated.slice(0,10)}</strong>
         {h.counts.map(c=><p key={c.segment}>{titles[c.segment]} · ₹{h[c.segment]} · {c.joined} joined · {c.openedOnly} opened only · {c.optedOut} opted out · {c.pending} pending</p>)}</div>)}
     </details>}
-    <div className="decision"><div aria-live="polite">{warning||notice||(dirty?"Save edits before approval.":!audience.length?"Add eligible suppliers to approve.":unsaved||!state.version?"Save a draft before approval.":"Preview both languages before approving.")}</div>
+    <div className={state.status==="Approved"?"decision approved-decision":"decision"}><div aria-live="polite">{warning||notice||(dirty?"Save edits before approval.":!audience.length?"Add eligible suppliers to approve.":unsaved||!state.version?"Save a draft before approval.":state.status==="Approved"?"Campaign approved.":"Preview both languages before approving.")}</div>
       <button className="secondary" disabled={busy||!!warning||!audience.length} onClick={()=>run("save")}>Save as draft</button>
       <button className="secondary" disabled={busy||!state.version||unsaved||state.status==="Rejected"} onClick={()=>run("reject")}>Reject</button>
       <button disabled={busy||unsaved||!state.version||!preview||dirty||!!warning||!audience.length||state.status!=="Draft"} onClick={()=>run("approve")}>{busy?"Working…":"Approve campaign"}</button>

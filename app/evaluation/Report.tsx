@@ -29,8 +29,8 @@ export default function Report({graded,correct,distinct,mistakes,total,unknown,l
       <h2>Most consequential error</h2>
       {worst?<><p>{worst.task} · {worst.id} · {worst.note}</p><p>{impact}</p></>:
         <p>{mistakes.length||graded<25?"Review pending.":"The reviewer marked no responses incorrect in this sample."}</p>}
-      <h2>Recorded model costs</h2>
-      <p>Estimated total {total} in this environment, including evaluation and connection checks. Estimated operating cost per verified lead {perLead}, using application model spend divided by {leads} current campaign-eligible suppliers with strong evidence. Excludes search fees and calls without usage. {unknown} logged usage records were incomplete.</p>
+      <h2 className="report-print-only">Recorded model costs</h2>
+      <p className="report-print-only">Estimated total {total} in this environment, including evaluation and connection checks. Estimated operating cost per verified lead {perLead}, using application model spend divided by {leads} current campaign-eligible suppliers with strong evidence. Excludes search fees and calls without usage. {unknown} logged usage records were incomplete.</p>
       <h2>Human and code controls</h2>
       <p>The model proposes copy and rewards. The server checks the ₹1,000 per person and ₹50,000 combined limits and compares the saved audience and copy before approval. Only a reviewer can approve a campaign. Approval creates test links and sends no messages.</p>
     </article>
