@@ -35,10 +35,11 @@ export default function SupplierReview(props:Props){
         <legend>Supplier decision</legend>
         <label>Decision<select required value={action} onChange={e=>{setAction(e.target.value);setMessage("")}}>
           <option value="">Choose a decision</option>
-          <option value="Approved" disabled={props.conflict}>Approve</option>
+          <option value="Approved" disabled={props.conflict||!props.pdfPin}>Approve</option>
           <option value="Rejected">Reject</option>
           <option>Needs more research</option>
         </select></label>
+        {!props.pdfPin&&<small>No directory PIN. Verify the original record before approval.</small>}
         <label>Evidence URL<input required type="url" name="source" maxLength={2048} placeholder="https://…" defaultValue={props.source}/></label>
         {action==="Approved"&&<>
           <div className="pin-pair">

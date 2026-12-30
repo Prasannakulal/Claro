@@ -1,7 +1,7 @@
 import Signout from "./Signout";
 import {Brand} from "./UI";
-const routes={Scout:"/",Analyst:"/analyst",Campaign:"/campaign",Evaluation:"/evaluation"};
-export default function Header({active,run}:{active:keyof typeof routes;run?:string}){
+const routes={Scout:"/",Analyst:"/analyst",Campaign:"/campaign"};
+export default function Header({active,run}:{active:keyof typeof routes|"Evaluation";run?:string}){
   return <header><div className="bar">
     <a href="/" aria-label="Engineer Network home"><Brand/></a>
     <nav aria-label="Workspace">{(Object.keys(routes) as (keyof typeof routes)[]).map(name=>

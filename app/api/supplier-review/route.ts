@@ -1,3 +1,4 @@
+import {problem} from "../../../modules/platform/errors";
 import {authorize} from "../../../modules/platform/access";
 import {review,latestChecks} from "../../../modules/scout/review";
 import {saveDecision} from "../../../modules/analyst/store";
@@ -15,7 +16,7 @@ export async function POST(req:Request){
     await saveDecision(row,checks,input,actor);
     return Response.json({saved:true});
   }catch(error){
-    if(error instanceof ReviewError)return Response.json({error:error.message},{status:422});
-    return Response.json({error:"Could not save the review. Reload to check for changes before retrying."},{status:503});
+    if(error instanceof ReviewError)return Response.json({error:error.message},{status:error.message.includes("changed")?409:422});
+    return problem(error);
   }
 }

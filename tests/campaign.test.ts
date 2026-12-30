@@ -20,7 +20,7 @@ test("reject invalid individual rewards and repeats",()=>{
 test("test and opt-out text stay attached to each translation and follow-up",()=>{
   for(const s of segments)for(const te of [true,false])for(const follow of [true,false]){
     const text=message(s,starter[s],te,follow);
-    assert.match(text,/STOP/);assert.ok(text.includes("₹"+starter[s].reward));
+    assert.match(text,/Skip and opt out/);assert.ok(text.includes("₹"+starter[s].reward));
     assert.match(text,te?/పరీక్ష/:/Test only/);
   }
 });
@@ -59,4 +59,31 @@ test("both providers get segment counts without contact data",async()=>{
     assert.deepEqual(validate(result.draft,members(3)),starter);
     assert.equal(result.usage?.output,30);
   }
+});
+
+test("reject implicit earnings and pressure in English and Telugu",()=>{
+  for(const text of ["We promise a fixed monthly income.","Only a few spots left, hurry!","హామీ ఆదాయం పొందండి","ఈరోజు మాత్రమే అవకాశం"]){
+    const field=/[a-z]/i.test(text)?"english":"telugu";
+    assert.throws(()=>validate({...starter,install:{...starter.install,[field]:text}},members(2)));
+  }
+});
+
+test("reject recycled segment messages and identical follow-ups",()=>{
+  assert.throws(()=>validate({...starter,epc:{...starter.epc,english:starter.install.english}},members(2)),/each group/);
+  assert.throws(()=>validate({...starter,install:{...starter.install,followUpTe:starter.install.telugu}},members(2)),/follow-up/);
+});
+
+test("next draft uses aggregate outcomes without signup details or private tokens",async()=>{
+  process.env.GROQ_API_KEY="test";
+  const state={version:2,updated:"",status:"Approved" as const,draft:starter,audience:members(2),source:"starter",
+    invites:[{token:"private-token",segment:"install" as const,status:"Joined" as const,
+      signup:{district:"Warangal" as const,skill:"Maintenance" as const,consentAt:"private-date"}}]};
+  const result=await generate("groq",members(2),async(_,options)=>{
+    const prompt=JSON.parse(String(options?.body)).messages[0].content;
+    assert.match(prompt,/"joined":1/);
+    assert.match(prompt,/"reward":500/);
+    assert.doesNotMatch(prompt,/private-token|Warangal|Maintenance|private-date|fixture-/);
+    return Response.json({choices:[{message:{content:JSON.stringify(starter)}}]});
+  },state);
+  assert.equal(result.feedbackRounds,1);
 });

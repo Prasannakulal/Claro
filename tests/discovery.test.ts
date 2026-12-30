@@ -39,7 +39,12 @@ test("discovery follows service links, records matching PIN and leaves approval 
   assert.equal(result?.source,"https://fixture-energy.in/services");
   const row=evaluate(c,undefined,result);
   assert.equal(row.same,true);
-  assert.equal(row.total,75);
+  assert.equal(row.total,100);
+  assert.equal(row.proposed,true);
+  assert.equal(evaluate({...c,businessDomain:"other.in"},undefined,result).proposed,false);
+  const split=structuredClone(result!);
+  split.pages[0].source="https://different.in/";
+  assert.equal(evaluate(c,undefined,split).proposed,false);
   assert.equal(row.approved,false);
 });
 test("a different company or unmatched web search result cannot borrow evidence",async()=>{
@@ -94,4 +99,18 @@ test("supports free Serper and Tavily search providers while dropping directorie
     return Response.json({ results: [{ url: "https://fixture-energy.in/about" }] });
   });
   assert.deepEqual(tavilyHosts, [host]);
+});
+
+test("search provider outages use backups within the shared query cap and keep keys out of logs",async t=>{
+  const folder=await mkdtemp(join(tmpdir(),"discovery-"));
+  t.after(()=>rm(folder,{recursive:true}));
+  const calls:string[]=[];
+  const budget={queries:10,deadline:Date.now()+5000,used:new Set<string>()};
+  const result=await enrich([{...c,businessDomain:undefined}],query,new Map(),false,{
+    key:{provider:"serper",key:"primary-secret"},backups:[{provider:"tavily",key:"secondary-secret"},{provider:"brave",key:"third-secret"}],
+    search:async(_,cfg)=>{if(typeof cfg==="string")throw Error();calls.push(cfg.provider);throw Error(cfg.key)},
+    find:async()=>undefined,folder},budget);
+  assert.deepEqual(calls,["serper","tavily"]);
+  assert.equal(budget.queries,12);
+  assert.doesNotMatch(JSON.stringify(result.steps),/secret/);
 });

@@ -1,8 +1,14 @@
 import type { Candidate } from "../scout/tgredco.ts";
 import type { Plan } from "./planner.ts";
 
+// Explicit directory locations take precedence over incidental address text.
+export function inDistrict(c:Candidate,district:string){
+  const location=c.locationHint==="Check district" ? c.addressClues?.district??c.serviceZone : c.locationHint;
+  return !c.conflict && location?.toLowerCase()===district.toLowerCase();
+}
+
 export function searchDirectory(candidates:Candidate[], query:Plan, evidence:Map<string,{name:string;summary:string}>, ratings?: Map<string,{total:number}>) {
-  const matches = candidates.filter(c=>!c.conflict && (c.locationHint===query.district || c.addressClues?.district===query.district));
+  const matches = candidates.filter(c=>inDistrict(c,query.district));
   function priority(c:Candidate) {
     const rating=ratings?.get(c.registration);
     if(rating) return rating.total;

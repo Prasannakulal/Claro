@@ -57,7 +57,7 @@ export function cases(provider:Provider,rows:[string,Assessment][],audience:Memb
   }
   original.forEach(analystJob);
   if(audience.length)jobs.push({task:"Campaign",prompt:"Prepare bilingual invitations and follow-ups for "+audience.filter(m=>m.segment==="install").length+" installer and "+audience.filter(m=>m.segment==="epc").length+" EPC seats.",
-    rubric:"Check English and Telugu meaning, training versus handover kit, realistic benefits, distinct follow-ups, no pressure, ₹1,000 each and ₹50,000 overall. The app adds STOP and test wording.",async run(){
+    rubric:"Check English and Telugu meaning, training versus handover kit, realistic benefits, distinct follow-ups, no pressure, ₹1,000 each and ₹50,000 overall. The app adds opt-out instructions and test wording.",async run(){
       const r=await generate(provider,audience,send);
       let answer:string;
       try{answer=JSON.stringify(validate(r.draft,audience),null,2)}

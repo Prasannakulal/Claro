@@ -17,7 +17,8 @@ test("approval, consent, unique test seats, opt-out and revocation",async t=>{
   const seats=approved.invites!;
   assert.equal(seats.length,5);
   assert.equal(new Set(seats.map(s=>s.token)).size,5);
-  assert.equal(seats[4].segment,"epc");
+  assert.ok(seats.some(i=>i.segment==="epc"));
+  assert.ok(seats.every(i=>!i.memberId));
   const token=seats[0].token;
   const joinSeat=(consent:boolean)=>respond(token,"Joined","Hyderabad","Installation",consent,dir);
   await assert.rejects(learn("groq",approved),/feedback/);
@@ -30,7 +31,7 @@ test("approval, consent, unique test seats, opt-out and revocation",async t=>{
   const saved=await loadCampaign([],dir);
   assert.equal(leaderboard(saved,"Hyderabad").length,1);
   assert.equal(leaderboard(saved,"Medchal–Malkajgiri").length,0);
-  assert.equal(outcomes(saved)[0].optedOut,1);
+  assert.equal(outcomes(saved)[1].optedOut,1);
   process.env.GROQ_API_KEY="test";
   const result=await learn("groq",saved,async(_,options)=>{
     const body=String(options?.body);
@@ -42,5 +43,24 @@ test("approval, consent, unique test seats, opt-out and revocation",async t=>{
   const rejected=await commit(2,"reject",starter,group,undefined,dir);
   assert.equal(findInvite(rejected,token),undefined);
   await assert.rejects(joinSeat(true),/Inactive/);
-  assert.deepEqual(rejected.suppressed,["0","1"]);
+  assert.equal(rejected.suppressed,undefined);
+  assert.equal(rejected.history?.[0].counts[0].joined,1);
+  assert.equal(rejected.history?.[0].counts[1].optedOut,1);
+  assert.ok(!JSON.stringify(rejected.history).includes(token));
+});
+
+test("withdrawal deletes signup, removes points and keeps the invitation closed",async t=>{
+  const dir=await mkdtemp(join(tmpdir(),"withdraw-"));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const group:Member[]=[{id:"1",name:"Fixture",segment:"install"}];
+  await commit(0,"save",starter,group,undefined,dir);
+  const approved=await commit(1,"approve",starter,group,undefined,dir);
+  const token=approved.invites![0].token;
+  await respond(token,"Joined","Hyderabad","Maintenance",true,dir);
+  const after=await respond(token,"Withdraw","","",false,dir);
+  assert.equal(findInvite(after,token)?.signup,undefined);
+  assert.deepEqual(leaderboard(after,"Hyderabad"),[]);
+  assert.equal(outcomes(after)[0].optedOut,1);
+  assert.doesNotMatch(JSON.stringify(await loadCampaign([],dir)),/Hyderabad|Maintenance|consentAt/);
+  await assert.rejects(respond(token,"Joined","Warangal","Installation",true,dir),/Inactive/);
 });

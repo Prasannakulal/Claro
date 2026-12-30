@@ -16,7 +16,9 @@ export function publicAddress(ip:string){
 // No cookies, redirect following, proxy credentials or model-supplied paths.
 export async function publicGet(link:string,signal:AbortSignal){
   const url=new URL(link);
-  if(!businessHost(url.hostname)||url.protocol!=="https:"||url.port||url.username||url.password)
+  // The fixed government catalogue is a directory, never a candidate business host.
+  const directoryPage=url.hostname==="pmsuryaghar.gov.in" && ["/robots.txt","/"].includes(url.pathname);
+  if((!directoryPage&&!businessHost(url.hostname))||url.protocol!=="https:"||url.port||url.username||url.password)
     throw Error("Invalid public website");
   signal.throwIfAborted();
   const addresses=await new Promise<string[]>((resolve,reject)=>{

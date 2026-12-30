@@ -1,3 +1,4 @@
+import {startSession,endSession} from "../../../modules/platform/preview";
 import {NextResponse} from "next/server";
 import {cookies} from "next/headers";
 import {local,project,reviewer,validOrigin} from "../../../modules/platform/config";
@@ -5,10 +6,12 @@ import {local,project,reviewer,validOrigin} from "../../../modules/platform/conf
 export async function POST(req:Request){
   if(!validOrigin(req.headers)||!req.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))
     return new Response(null,{status:403});
-  const form=await req.formData();
+  const form=await req.formData().catch(()=>null);
+  if(!form)return new Response(null,{status:400});
   const url=(path:string)=>new URL(path,req.headers.get("origin")!);
   const isLocal=local(req.headers.get("host"));
   if(form.get("logout")==="yes"){
+    if(isLocal)endSession((await cookies()).get("claro_preview")?.value);
     const token=(await cookies()).get("__Host-claro")?.value;
     const key=process.env.SUPABASE_PUBLISHABLE_KEY;
     if(!isLocal && token && key)await fetch(project()+"/auth/v1/logout?scope=local",{method:"POST",redirect:"error",
@@ -26,7 +29,7 @@ export async function POST(req:Request){
     const expectedPass=process.env.LOCAL_LOGIN_PASSWORD||"claro-preview";
     if(email.trim().toLowerCase()!==expectedEmail.toLowerCase()||password!==expectedPass)return denied();
     const res=NextResponse.redirect(url("/"),303);
-    res.cookies.set("claro_preview","1",{httpOnly:true,sameSite:"lax",path:"/",maxAge:3600});
+    res.cookies.set("claro_preview",startSession(),{httpOnly:true,sameSite:"lax",path:"/",maxAge:3600});
     return res;
   }
   const key=process.env.SUPABASE_PUBLISHABLE_KEY;

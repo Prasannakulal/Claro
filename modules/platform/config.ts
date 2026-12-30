@@ -4,9 +4,16 @@ export function project(){
   return url;
 }
 
+// A file preview is opt-in when hosted credentials are present. Production never
+// accepts a preview session or falls back to local storage during an outage.
+export function filePreview(){
+  return process.env.CLARO_LOCAL_PREVIEW==="1" && process.env.NODE_ENV!=="production" &&
+    !process.env.VERCEL && !process.env.APP_ORIGIN;
+}
+
 export function local(host:string|null){
   return process.env.NODE_ENV==="development" && !process.env.VERCEL && !process.env.APP_ORIGIN &&
-    !process.env.SUPABASE_URL && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host||"");
+    (!process.env.SUPABASE_URL || filePreview()) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host||"");
 }
 
 export function validOrigin(headers:Headers) {

@@ -1,4 +1,5 @@
-import type {Invite} from "../onboarding/testers.ts";
+export class CampaignError extends Error {}
+import type {Invite,outcomes} from "../onboarding/testers.ts";
 export const segments = ["install","epc"] as const;
 export type Segment = typeof segments[number];
 export const titles = {install:"Installation teams",epc:"Solar EPC firms"};
@@ -6,7 +7,8 @@ export type Member = {id:string;name:string;segment:Segment};
 export const fields = ["angle","reason","english","followUp","telugu","followUpTe"] as const;
 export type Offer = Record<typeof fields[number],string> & {reward:number};
 export type Draft = Record<Segment,Offer>;
-export type State = {runId?:string;invites?:Invite[];suppressed?:string[];version:number;status:"Draft"|"Approved"|"Rejected";draft:Draft;audience:Member[];source:string;updated:string};
+export type History={version:number;updated:string;counts:ReturnType<typeof outcomes>;install:number;epc:number};
+export type State = {history?:History[];runId?:string;invites?:Invite[];suppressed?:string[];version:number;status:"Draft"|"Approved"|"Rejected";draft:Draft;audience:Member[];source:string;updated:string};
 export const starter:Draft = {
   install:{angle:"Practical training for field crews",reason:"Installation teams can use a hands-on session to practice commissioning and fault checks.",reward:500,
     english:"Would a practical workshop on rooftop solar commissioning help your crew? Register your interest in the installer network.",
@@ -22,21 +24,21 @@ export const starter:Draft = {
 export function message(s:Segment,offer:Offer,te:boolean,follow:boolean) {
   const body=te?(follow?offer.followUpTe:offer.telugu):(follow?offer.followUp:offer.english);
   const benefit=te?(s==="install"?"శిక్షణ":"ప్రాజెక్టు అప్పగింత కిట్"):(s==="install"?"training":"handover kit");
-  return te ? `పరీక్ష కోసం మాత్రమే. ${body}\nప్రతిపాదిత ప్రయోజనం: ₹${offer.reward} విలువైన ${benefit}. ఇది నిజమైన ఆఫర్ కాదు. సందేశాలు ఆపడానికి STOP అని పంపండి.`
-    : `Test only. ${body}\nProposed benefit: ${benefit} worth ₹${offer.reward}. No real reward is offered. Reply STOP to opt out.`;
+  return te ? `పరీక్ష కోసం మాత్రమే. ${body}\nప్రతిపాదిత ప్రయోజనం: ₹${offer.reward} విలువైన ${benefit}. ఇది నిజమైన ఆఫర్ కాదు. వైదొలగడానికి ఆహ్వాన పేజీలో “Skip and opt out” ఎంచుకోండి.`
+    : `Test only. ${body}\nProposed benefit: ${benefit} worth ₹${offer.reward}. No real reward is offered. Use “Skip and opt out” on the invitation page.`;
 }
 export function budget(draft:Draft,audience:Member[]) {
   const ids=new Set<string>();
   let total=0;
   for(const s of segments) {
     const amount=draft?.[s]?.reward;
-    if(!Number.isSafeInteger(amount)||amount<1||amount>1000) throw Error("Each benefit must be ₹1–₹1,000 in whole rupees.");
+    if(!Number.isSafeInteger(amount)||amount<1||amount>1000) throw new CampaignError("Each benefit must be ₹1–₹1,000 in whole rupees.");
   }
   for(const m of audience) {
-    if(!m.id||ids.has(m.id)||!segments.includes(m.segment)) throw Error("Each recipient must appear once.");
+    if(!m.id||ids.has(m.id)||!segments.includes(m.segment)) throw new CampaignError("Each recipient must appear once.");
     ids.add(m.id);
     total+=draft[m.segment].reward;
-    if(total>50000) throw Error("Combined budget exceeds ₹50,000.");
+    if(total>50000) throw new CampaignError("Combined budget exceeds ₹50,000.");
   }
   return total;
 }
@@ -47,14 +49,26 @@ export function validate(raw:Draft,audience:Member[]):Draft {
     draft[s].reward=raw[s].reward;
     for(const f of fields){
       const v=raw[s][f];
-      if(typeof v!=="string"||v.trim().length<5||v.length>500)throw Error("Each text field needs 5–500 characters.");
+      if(typeof v!=="string"||v.trim().length<5||v.length>500)throw new CampaignError("Each text field needs 5–500 characters.");
       if(f==="telugu"||f==="followUpTe"){
-        if(!/[\u0C00-\u0C7F]/.test(v))throw Error("Telugu messages require Telugu script.");
-      }else if(!/[a-z]/i.test(v))throw Error("English text required.");
+        if(!/[\u0C00-\u0C7F]/.test(v))throw new CampaignError("Telugu messages require Telugu script.");
+      }else if(!/[a-z]/i.test(v))throw new CampaignError("English text required.");
       if(/[0-9₹$\u0c66-\u0c6f]|https?:|www\.|guaranteed|limited time|claro|act now|హామీ/i.test(v))
-        throw Error("Keep amounts, links, company claims, urgency and guarantees out of the copy.");
+        throw new CampaignError("Keep amounts, links, company claims, urgency and guarantees out of the copy.");
+      const normalized=v.normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g,"").replace(/\s+/g," ");
+      if(/\b(income|earnings?|salary|guarantee[ds]?|hurry|last chance|today only|few (?:spots|seats|slots)|limited (?:seats|slots|spots|time)|act now|claro)\b|ఆదాయం|జీతం|హామీ|త్వరపడండి|చివరి అవకాశం|ఈరోజు మాత్రమే|పరిమిత సీట్లు|క్లారో|[0-9₹$]/iu.test(normalized))
+        throw new CampaignError("Remove income claims, urgency, amounts and company references in both languages.");
       draft[s][f]=v.trim();
     }
+  }
+  for(const field of ["angle","reason","english","followUp","telugu","followUpTe"] as const){
+    const clean=(s:string)=>s.normalize("NFKC").toLowerCase().replace(/[\p{P}\s]/gu,"");
+    if(clean(draft.install[field])===clean(draft.epc[field]))
+      throw new CampaignError("Give each group its own angle, explanation and messages.");
+  }
+  for(const s of segments){
+    if(draft[s].english===draft[s].followUp||draft[s].telugu===draft[s].followUpTe)
+      throw new CampaignError("Write a separate follow-up for each language.");
   }
   return draft;
 }
@@ -64,13 +78,24 @@ export function sameAudience(a:Member[],b:Member[]){
 export function sameDraft(a:Draft,b:Draft){
   return segments.every(s=>a[s].reward===b[s].reward&&fields.every(f=>a[s][f]===b[s][f]));
 }
+export function availableMembers(current:State,rows:Member[],next=true){
+  const excluded=new Set(current.suppressed??[]);
+  if(next)for(const invite of current.invites??[]){
+    if(invite.memberId && (invite.status==="Joined"||invite.status==="Ignored"))excluded.add(invite.memberId);
+  }
+  return rows.filter(row=>!excluded.has(row.id));
+}
+
 export function transition(current:State,action:string,raw:Draft,audience:Member[],source=current.source):State {
-  if(!["save","reject","approve","generate"].includes(action))throw Error("Unknown action");
+  if(!["save","reject","approve","generate"].includes(action))throw new CampaignError("Unknown action");
+  if(action!=="reject" && availableMembers(current,audience).length!==audience.length)
+    throw new CampaignError("Audience changed. Reload before saving.");
+  if(action==="reject")audience=current.audience;
   const draft=action==="reject"?current.draft:validate(raw,audience);
   if(action==="approve"){
-    if(!current.version||current.status!=="Draft"||!audience.length)throw Error("A nonempty draft is required.");
+    if(!current.version||current.status!=="Draft"||!audience.length)throw new CampaignError("A nonempty draft is required.");
     if(!sameDraft(draft,current.draft)||!sameAudience(current.audience,audience))
-      throw Error("Save changes and review the audience before approval.");
+      throw new CampaignError("Save changes and review the audience before approval.");
   }
   const priorSuppressed = new Set(current.suppressed ?? []);
   if (action !== "approve") {

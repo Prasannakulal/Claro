@@ -13,7 +13,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
   const scores=await assessments(result.candidates,checks);
   const rows=result.candidates.map(c=>{
     const a=scores.get(c.registration)!;
-    return {...c,status:c.conflict?"Conflict":a.live||a.review?a.status:"Unchecked",score:a.total};
+    return {...c,locationHint:c.serviceZone?c.serviceZone+" zone (historical)":c.locationHint==="Check district"?c.addressClues?.district??c.locationHint:c.locationHint,status:c.conflict?"Conflict":a.live||a.review?a.status:"Unchecked",score:a.total};
   }).sort((a,b)=>b.score-a.score);
   return <><Header active="Scout"/><main>
 

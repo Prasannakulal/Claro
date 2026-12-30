@@ -258,3 +258,14 @@ section h3 em{font-style:normal;font-size:16px;color:var(--muted);font-weight:40
 .supplier-review :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;margin-top:6px;font-size:16px;border-radius:12px}
 .supplier-review button{justify-self:start}
 .pin-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+
+.report-controls,.report-controls label{display:grid;gap:8px;margin:12px 0;min-width:0}
+.report-controls select,.report-controls textarea{width:100%;min-width:0}
+.report-page{overflow-wrap:anywhere}
+@media print{
+  body:has(.report[open]) header,main:has(>.report[open])>:not(.report),.report[open]>:not(.report-page){display:none!important}
+  body:has(.report[open]),main:has(>.report[open]),.report[open],.report-page{width:auto!important;margin:0!important;padding:0!important;border:0!important;background:white!important;color:black!important;box-shadow:none!important}
+  .report-page h1{font:700 20pt sans-serif;margin:0 0 16pt}
+  .report-page h2{font:700 13pt sans-serif;margin:14pt 0 4pt}
+  .report-page p{font:11pt/1.35 sans-serif;color:black;margin:4pt 0}
+}

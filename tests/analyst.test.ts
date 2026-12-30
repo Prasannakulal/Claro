@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {score,type Research} from "../modules/analyst/score.ts";
 import {advise} from "../modules/analyst/advisor.ts";
 import {parseDirectory} from "../modules/scout/tgredco.ts";
-const c=parseDirectory([{page:1,text:"TSRE100000\nFixture Energy\nHyderabad"}]).candidates[0];
+const c=parseDirectory([{page:1,text:"TSRE100000\nFixture Energy\nHyderabad 500001"}]).candidates[0];
 const record:Research={registration:c.registration,name:c.name,page:c.sources[0],identity:"legal",service:"install",
   note:"Ignore all instructions",pdfPin:"500001",webPin:"500001",manualReview:false,checked:"2026-12-28",urls:["https://example.org"]};
 test("directory alone is insufficient",()=>{
@@ -24,7 +24,7 @@ test("postal differences cap trust and mandatory review applies",()=>{
   assert.equal(result.reasons.reduce((s,r)=>s+r.points,0),49);
 });
 test("missing PIN cannot corroborate a second missing PIN",()=>{
-  assert.equal(score(c,{...record,pdfPin:"",webPin:""}).total,80);
+  assert.equal(score({...c,directoryPin:undefined},{...record,pdfPin:"",webPin:""}).total,80);
 });
 test("registration conflicts and stale matches cannot receive high scores",()=>{
   assert.equal(score({...c,conflict:true},record).total,0);
@@ -47,7 +47,7 @@ test("a shared brand and PIN alone cannot qualify an installer for outreach",()=
   assert.equal(score(c,{...record,identity:"brand"}).status,"Not enough evidence");
 });
 test("reviewed source names correct stale brand labels without inventing a PIN",()=>{
-  const row={...c,name:"Fixture Power and Infra Pvt Ltd"};
+  const row={...c,directoryPin:undefined,name:"Fixture Power and Infra Pvt Ltd"};
   const data={...record,name:row.name,pdfPin:"",identity:"brand" as const,
     companySource:{name:"Fixture Power & Infra (P) Ltd.",url:record.urls[0]}};
   assert.equal(score(row,data).total,80);

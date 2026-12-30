@@ -1,6 +1,7 @@
 import {appendFile,mkdir,readFile} from "node:fs/promises";
-import {project} from "./config.ts";
+import {filePreview,project} from "./config.ts";
 export function remote(){
+  if(filePreview())return false;
   return !!process.env.SUPABASE_URL || !!process.env.VERCEL || process.env.NODE_ENV==="production";
 }
 type Name="results"|"checks"|"research"|"campaign";
@@ -37,10 +38,10 @@ export async function audit(payload:object){
   await appendFile("data/runs.jsonl",JSON.stringify(payload)+"\n",{mode:0o600});
 }
 
-export async function searchEvent(id:string){
+export async function searchEvent(id:string,step:"search_directory"|"campaign_preview"="search_directory"){
   if(typeof id!=="string"||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)) return;
   if(remote()){
-    const rows=await rest("claro_events?select=payload&payload->>step=eq.search_directory&payload->>runId=eq."+id+"&limit=1");
+    const rows=await rest("claro_events?select=payload&payload->>step=eq."+step+"&payload->>runId=eq."+id+"&limit=1");
     return rows[0]?.payload;
   }
   const lines=await readFile("data/runs.jsonl","utf8").catch(e=>{
@@ -50,7 +51,7 @@ export async function searchEvent(id:string){
   for(const line of lines.split("\n")){
     if(!line.includes(id))continue;
     const event=JSON.parse(line);
-    if(event.step==="search_directory" && event.runId===id)return event;
+    if(event.step===step && event.runId===id)return event;
   }
 }
 

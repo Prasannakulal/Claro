@@ -1,3 +1,5 @@
+import {agencyPDF} from "./msedcl.ts";
+import {createHash} from "node:crypto";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { businessHost, directoryDomain } from "../domains.ts";
 import { publicGet } from "../public-page.ts";
@@ -6,7 +8,7 @@ import type { Candidate, Page } from "../tgredco.ts";
 
 export const secondarySources = {
   pmsuryaghar: "https://pmsuryaghar.gov.in/",
-  msedcl: "https://www.mahadiscom.in/solar/index.html",
+  msedcl: agencyPDF,
 } as const;
 
 function textContent(node: DefaultTreeAdapterMap["node"]): string {
@@ -47,7 +49,7 @@ export function parseVendorTable(html: string, sourceUrl: string, prefix = "WEB"
   walk(doc);
 
   const candidates: Candidate[] = [];
-  let seq = 0;
+
   for (const tr of rows) {
     const cells = tr.childNodes.filter(
       (n): n is DefaultTreeAdapterMap["element"] => "tagName" in n && (n.tagName === "td")
@@ -58,7 +60,7 @@ export function parseVendorTable(html: string, sourceUrl: string, prefix = "WEB"
     if (!/[a-z]{3}/i.test(joined) || /^(?:sr\.?\s*no|sl\.?\s*no|company|vendor)/i.test(cellTexts[0])) continue;
 
     // Pick first text-heavy cell that looks like a business name (skip pure numbers/serials)
-    const nameCell = cellTexts.find(t => /[a-z]{3}/i.test(t) && !/^\d+$/.test(t) && !/@/.test(t));
+    const nameCell = cellTexts.find(t => /[a-z]{3}/i.test(t) && !/^[A-Z]{2,6}\d{4,}$/i.test(t) && !/@/.test(t));
     if (!nameCell) continue;
     const name = nameCell.replace(/^m\s*\/\s*s\.?\s*/i, "").split(/\s{2,}|\|/)[0].trim();
     if (name.length < 3 || /\d{8}|https?:/i.test(name)) continue;
@@ -74,8 +76,12 @@ export function parseVendorTable(html: string, sourceUrl: string, prefix = "WEB"
       district && /hyderabad/i.test(district) ? "Hyderabad" :
       district && /secunderabad/i.test(district) ? "Secunderabad" : "Check district";
 
-    seq++;
-    const idToken = cellTexts.find(t => /^[A-Z]{2,6}\d{4,}$/i.test(t))?.toUpperCase() ?? `${prefix}${String(seq).padStart(4, "0")}`;
+
+    if(!district && !directoryPin && !businessDomain)continue;
+    if(!/\b(solar|photovoltaic|epc|energy|renewables?|technologies|pvt|private|ltd|limited|llp|enterprises|engineering)\b/i.test(name) && !businessDomain)continue;
+    // Synthetic identifiers must remain stable when a table is re-ordered.
+    const key=createHash("sha256").update(JSON.stringify([sourceUrl,name,directoryPin,district])).digest("hex").slice(0,20);
+    const idToken = cellTexts.find(t => /^[A-Z]{2,6}\d{4,}$/i.test(t))?.toUpperCase() ?? `${prefix}-${key}`;
     candidates.push({
       registration: idToken,
       name,
@@ -130,7 +136,7 @@ export function parseGenericVendorPdf(pages: Page[], sourceUrl: string, prefix =
  * Fetch and parse a secondary public HTML vendor directory with robots.txt and timeout recovery.
  */
 export async function fetchSecondaryDirectory(
-  url: string = secondarySources.msedcl,
+  url: string = secondarySources.pmsuryaghar,
   get = publicGet,
   timeoutMs = 10000
 ): Promise<{ candidates: Candidate[]; step: { source: string; message: string } }> {

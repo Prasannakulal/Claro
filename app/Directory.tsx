@@ -1,4 +1,5 @@
 "use client";
+import {sourceLabel} from "../modules/scout/source-label";
 import {useState} from "react";
 import {Badge,Icon} from "./UI";
 type Row={registration:string;name:string;locationHint:string;status:string;sources:string[]};
@@ -22,7 +23,7 @@ export default function Directory({rows,initial}:{rows:Row[];initial:string}){
           <td><a className="supplier" href={href}><span className="initials">{c.name.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()}</span><div>{c.name}<small>{c.registration}</small></div></a></td>
           <td><span className="line"><Icon name="Pin" size={15}/>{c.locationHint}</span></td>
           <td><Badge label={c.status}/></td>
-          <td>{c.sources.map(url=><a className="line" key={url} href={url} target="_blank" rel="noreferrer"><Icon name="File" size={15}/>Page {url.split("=").pop()}<Icon name="External" size={13}/></a>)}</td>
+          <td>{c.sources.map(url=><a className="line" key={url} href={url} target="_blank" rel="noreferrer"><Icon name="File" size={15}/>{sourceLabel(url)}<Icon name="External" size={13}/></a>)}</td>
           <td><a href={href} aria-label={"Inspect "+c.name}><Icon name="Next"/></a></td></tr>
       })}</tbody></table>
     {!matches.length?<p className="empty">No matching suppliers. <button className="secondary" onClick={()=>{search("");choose("");setPage(0)}}>Clear filters</button></p>:

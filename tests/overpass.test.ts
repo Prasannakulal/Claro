@@ -44,3 +44,12 @@ test("Overpass scout recovers gracefully when endpoint is unavailable", async ()
   assert.equal(res.candidates.length, 0);
   assert.match(res.step.message, /unavailable/i);
 });
+
+test("Pune matches solar businesses without counting Solaris venues or product-only manufacturers",async()=>{
+  const names=["Solaris","Solaris Club","Solaris Swimming Pool","Solaris Sharda Niketan",
+    "Solaris Tennis Court","Solaris Fitness Club","Outdoor Solar Street Light & Lithium Battery Manufacturer",
+    "Example Solar Systems Pvt Ltd","Solar Tennis Club"];
+  const rows=parseOverpassElements(names.map((name,id)=>({type:"node",id,tags:{name}})),"Pune");
+  assert.deepEqual(rows.map(c=>c.name),["Example Solar Systems Pvt Ltd"]);
+  assert.equal(parseOverpassElements([{type:"way",id:1,tags:{name:"Solar Arena",leisure:"sports_centre"}}],"Pune").length,0);
+});
